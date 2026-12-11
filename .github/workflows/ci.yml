@@ -30,6 +30,11 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Guardas de arquitectura
+        # Análisis estático de las fronteras (SOLID / capas): falla rápido y sin base de datos.
+        # Ver docs/solid.md y tests/guards/solid-architecture.test.js
+        run: pnpm run test:arch
+
       - name: Test
         # Cada paquete corre con SQLite en memoria, bus en memoria y claves efímeras:
         # no hace falta .env ni Postgres/Redis.
