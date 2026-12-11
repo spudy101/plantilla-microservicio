@@ -1,4 +1,4 @@
-// tests/guards/solid-architecture.test.js
+// tests/guards/solid-architecture.test.ts
 //
 // Guardas de arquitectura: analizan el CÓDIGO FUENTE (no lo cargan) y fallan si alguien
 // rompe una de las fronteras que documenta docs/solid.md.
@@ -8,58 +8,82 @@
 // Si una guarda falla, la corrección casi siempre es MOVER el código a su capa:
 // la consulta al repositorio, el enum a constants/, la llamada al SDK a un infra/.
 // Relajar la guarda es el último recurso y se discute aparte.
+//
+// MIGRACIÓN A TYPESCRIPT: mientras dura, el monorepo tiene paquetes en `.js` y paquetes en `.ts`
+// (ver docs/typescript.md). Las guardas analizan las DOS extensiones y reconocen las dos sintaxis
+// de import y de export. Al terminar la migración se quitan las alternativas `.js`.
 
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../..');
-const IGNORED_DIRS = new Set(['node_modules', 'coverage', 'migrations', 'seeders', 'docs', '.git']);
 
-const walk = dir =>
+// dist: salida de `tsc`. generated: cliente del ORM generado — no es código del proyecto.
+const IGNORED_DIRS = new Set(['node_modules', 'coverage', 'dist', 'generated', 'migrations', 'seeders', 'docs', '.git']);
+
+/** Archivos de código del proyecto: `.js` o `.ts`, sin tests ni declaraciones de tipos sueltas. */
+const isSourceName = (name: string): boolean =>
+  /\.(js|ts)$/.test(name) && !/\.test\.(js|ts)$/.test(name) && !name.endsWith('.d.ts');
+
+const walk = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       return IGNORED_DIRS.has(entry.name) ? [] : walk(full);
     }
-    return entry.name.endsWith('.js') && !entry.name.endsWith('.test.js') ? [full] : [];
+    return isSourceName(entry.name) ? [full] : [];
   });
 
-const rel = file => path.relative(ROOT, file).split(path.sep).join('/');
-const read = file => fs.readFileSync(file, 'utf8');
+const rel = (file: string): string => path.relative(ROOT, file).split(path.sep).join('/');
+const read = (file: string): string => fs.readFileSync(file, 'utf8');
 
 // Todo el código de producción del monorepo: los src de packages y de services.
-const sourceFiles = [
-  ...walk(path.join(ROOT, 'packages')),
-  ...walk(path.join(ROOT, 'services'))
-].filter(file => rel(file).includes('/src/'));
+const sourceFiles = [...walk(path.join(ROOT, 'packages')), ...walk(path.join(ROOT, 'services'))].filter(file =>
+  rel(file).includes('/src/')
+);
 
 // ─── Clasificación por capa (por el sufijo del archivo y su carpeta) ─────────
 
-const isService = file => file.endsWith('.service.js');
-const isRepository = file => file.endsWith('.repository.js') && !rel(file).endsWith('repositories/base.repository.js');
-const isController = file => file.endsWith('.controller.js');
+/** `.service.js` o `.service.ts`. */
+const hasLayerSuffix = (file: string, layer: string): boolean => new RegExp(`\\.${layer}\\.(?:js|ts)$`).test(file);
+
+const isService = (file: string): boolean => hasLayerSuffix(file, 'service');
+const isRepository = (file: string): boolean =>
+  hasLayerSuffix(file, 'repository') && !/repositories\/base\.repository\.(?:js|ts)$/.test(rel(file));
+const isController = (file: string): boolean => hasLayerSuffix(file, 'controller');
 
 /** Capa de aplicación: lo que NO debe conocer el ORM ni el SDK de un proveedor. */
-const APPLICATION_LAYER = /\.(service|controller|validator|middleware|worker|policy|dto|templates)\.js$/;
-const isApplicationLayer = file => APPLICATION_LAYER.test(file);
+const APPLICATION_LAYER = /\.(service|controller|validator|middleware|worker|policy|dto|templates)\.(?:js|ts)$/;
+const isApplicationLayer = (file: string): boolean => APPLICATION_LAYER.test(file);
 
 /** Capa de persistencia: lo único que puede hablar Sequelize. */
-const isPersistenceLayer = file => {
-  const r = rel(file);
-  return (
-    r.includes('/src/schemas/') ||
-    r === 'packages/shared/src/repositories/base.repository.js' ||
-    r.startsWith('packages/shared/src/database/') ||
-    r === 'packages/shared/src/config/database.config.js'
-  );
-};
+const PERSISTENCE_PATHS = [
+  /\/src\/schemas\//,
+  /^packages\/shared\/src\/repositories\/base\.repository\.(?:js|ts)$/,
+  /^packages\/shared\/src\/database\//,
+  /^packages\/shared\/src\/config\/database\.config\.(?:js|ts)$/
+];
+const isPersistenceLayer = (file: string): boolean => PERSISTENCE_PATHS.some(pattern => pattern.test(rel(file)));
 
 /** Adaptadores de infraestructura: lo único que puede importar el SDK de un proveedor. */
-const isInfraAdapter = file => rel(file).includes('/src/infra/') || rel(file).includes('/adapters/');
+const isInfraAdapter = (file: string): boolean => rel(file).includes('/src/infra/') || rel(file).includes('/adapters/');
 
-const requiresOf = source => [...source.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map(match => match[1]);
+// ─── Extracción de imports ──────────────────────────────────────────────────
 
-const list = files => files.map(rel).sort();
+// Solo imports de VALOR: `import type` queda fuera a propósito, porque trae tipos (las formas de las
+// filas) y no acopla en tiempo de ejecución.
+const SPECIFIER_PATTERNS: RegExp[] = [
+  /require\(\s*['"]([^'"]+)['"]\s*\)/g, // CommonJS y cargas diferidas
+  /^\s*import\s+(?!type[\s{])[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm, // import de valor
+  /^\s*import\s+['"]([^'"]+)['"]/gm, // import con solo efecto de borde
+  /^\s*export\s+(?!type[\s{])[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm, // re-export (barrel)
+  /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g // import dinámico
+];
+
+const requiresOf = (source: string): string[] =>
+  SPECIFIER_PATTERNS.flatMap(pattern => [...source.matchAll(pattern)].map(match => match[1] as string));
+
+const list = (files: string[]): string[] => files.map(rel).sort();
 
 describe('guardas — fronteras del monorepo', () => {
   it('hay código para analizar (si esto falla, el walk está mal)', () => {
@@ -70,13 +94,15 @@ describe('guardas — fronteras del monorepo', () => {
     const offenders = sourceFiles.filter(
       file =>
         rel(file).startsWith('packages/shared/') &&
-        requiresOf(read(file)).some(spec => spec.includes('services/') || spec.startsWith('@plantilla/') === false && spec.includes('-service'))
+        requiresOf(read(file)).some(
+          spec => spec.includes('services/') || (spec.startsWith('@plantilla/') === false && spec.includes('-service'))
+        )
     );
     expect(list(offenders)).toEqual([]);
   });
 
   it('un servicio no importa archivos de otro servicio (se hablan por eventos o ServiceClient)', () => {
-    const offenders = [];
+    const offenders: string[] = [];
     for (const file of sourceFiles) {
       const own = rel(file).match(/^services\/([^/]+)\//)?.[1];
       if (!own) {
@@ -96,9 +122,7 @@ describe('guardas — fronteras del monorepo', () => {
 
 describe('guardas SOLID — D (inversión de dependencias)', () => {
   it('sequelize solo se importa en la capa de persistencia', () => {
-    const offenders = sourceFiles.filter(
-      file => !isPersistenceLayer(file) && requiresOf(read(file)).includes('sequelize')
-    );
+    const offenders = sourceFiles.filter(file => !isPersistenceLayer(file) && requiresOf(read(file)).includes('sequelize'));
     expect(list(offenders)).toEqual([]);
   });
 
@@ -115,13 +139,15 @@ describe('guardas SOLID — D (inversión de dependencias)', () => {
   it('la capa de aplicación no llama métodos genéricos del ORM (los `where` viven en el repositorio)', () => {
     // Si un service necesita otro filtro, se agrega un método con nombre de negocio al
     // repositorio; no se arma la consulta acá.
-    const GENERIC_ORM_CALL = /\.(findAll|findOne|findAndCountAll|findByPk|findOrCreate|bulkCreate|bulkUpdate|bulkDelete|destroy|save)\(/;
+    const GENERIC_ORM_CALL =
+      /\.(findAll|findOne|findAndCountAll|findByPk|findOrCreate|bulkCreate|bulkUpdate|bulkDelete|destroy|save)\(/;
     const offenders = sourceFiles.filter(file => isApplicationLayer(file) && GENERIC_ORM_CALL.test(read(file)));
     expect(list(offenders)).toEqual([]);
   });
 
   it('nadie usa los helpers protegidos del repositorio base fuera de un repositorio', () => {
-    const PROTECTED_CALL = /this\._(findByPk|findOne|findAll|count|exists|create|updateWhere|updateByPk|destroyWhere|bulkCreate|paginate|searchWhere|safeSortBy)\(/;
+    const PROTECTED_CALL =
+      /this\._(findByPk|findOne|findAll|count|exists|create|updateWhere|updateByPk|destroyWhere|bulkCreate|paginate|searchWhere|safeSortBy)\(/;
     const offenders = sourceFiles.filter(
       file => !isRepository(file) && !isPersistenceLayer(file) && PROTECTED_CALL.test(read(file))
     );
@@ -131,7 +157,8 @@ describe('guardas SOLID — D (inversión de dependencias)', () => {
   it('el SDK de un proveedor externo solo se importa en un adaptador de infraestructura', () => {
     // Correo, SMS, colas, cache, hash de contraseñas: detrás de un puerto. El negocio
     // depende del puerto, no del paquete.
-    const PROVIDER_PACKAGES = /^(@aws-sdk\/|@sendgrid\/|@azure\/|nodemailer$|twilio$|ioredis$|bcryptjs$|bcrypt$|argon2$|firebase-admin$|@google-cloud\/)/;
+    const PROVIDER_PACKAGES =
+      /^(@aws-sdk\/|@sendgrid\/|@azure\/|nodemailer$|twilio$|ioredis$|bcryptjs$|bcrypt$|argon2$|firebase-admin$|@google-cloud\/)/;
     const offenders = sourceFiles.filter(
       file => !isInfraAdapter(file) && requiresOf(read(file)).some(spec => PROVIDER_PACKAGES.test(spec))
     );
@@ -139,8 +166,9 @@ describe('guardas SOLID — D (inversión de dependencias)', () => {
   });
 
   it('los services que usan repositorios o puertos los reciben por constructor(deps = {})', () => {
-    const NEEDS_INJECTION = /require\(\s*['"][^'"]*(\.repository|#infra\/)[^'"]*['"]\s*\)/;
-    const CONSTRUCTOR_DEPS = /constructor\(deps\s*=\s*\{\}\)/;
+    const NEEDS_INJECTION = /(?:require\(\s*|\sfrom\s+)['"][^'"]*(?:\.repository|#infra\/)[^'"]*['"]/;
+    // Acepta la anotación de tipo de TypeScript: constructor(deps: XService.Deps = {})
+    const CONSTRUCTOR_DEPS = /constructor\(\s*deps(?:\s*:\s*[^=)]+)?\s*=\s*\{\}\s*\)/;
     const offenders = sourceFiles.filter(file => {
       const source = read(file);
       return isService(file) && NEEDS_INJECTION.test(source) && !CONSTRUCTOR_DEPS.test(source);
@@ -150,14 +178,16 @@ describe('guardas SOLID — D (inversión de dependencias)', () => {
 
   it('los services exportan la instancia Y la clase (para inyectar dobles en los tests)', () => {
     // module.exports = Object.assign(new XService(), { XService });
-    const BARE_INSTANCE_EXPORT = /module\.exports\s*=\s*new\s+\w+\(/;
+    // export default Object.assign(new XService(), { XService });
+    const BARE_INSTANCE_EXPORT = /module\.exports\s*=\s*new\s+\w+\(|export\s+default\s+new\s+\w+\(/;
     const offenders = sourceFiles.filter(file => isService(file) && BARE_INSTANCE_EXPORT.test(read(file)));
     expect(list(offenders)).toEqual([]);
   });
 
   it('los enums de dominio no se declaran en los models (viven en constants/domain-enums)', () => {
+    const DOMAIN_ENUM_IN_MODEL = /^(?:export\s+)?const\s+[A-Z][A-Z0-9_]*\s*=\s*(?:Object\.freeze\(|\{[^}]*\}\s*as const)/m;
     const offenders = sourceFiles.filter(
-      file => file.endsWith('.model.js') && /^const [A-Z_]+ = Object\.freeze\(/m.test(read(file))
+      file => hasLayerSuffix(file, 'model') && DOMAIN_ENUM_IN_MODEL.test(read(file))
     );
     expect(list(offenders)).toEqual([]);
   });
@@ -170,8 +200,15 @@ describe('guardas SOLID — L e I (sustitución y contratos mínimos)', () => {
   });
 
   it('el repositorio base no expone un CRUD genérico público (cada tabla declara lo que admite)', () => {
-    const base = read(path.join(ROOT, 'packages/shared/src/repositories/base.repository.js'));
-    const publicMethods = [...base.matchAll(/^ {2}(?:async )?([a-zA-Z]\w*)\(/gm)].map(match => match[1]);
+    const baseRepository = ['js', 'ts']
+      .map(ext => path.join(ROOT, `packages/shared/src/repositories/base.repository.${ext}`))
+      .find(candidate => fs.existsSync(candidate));
+    expect(baseRepository).toBeDefined();
+
+    // Miembros de la clase (dos espacios de indentación) que son públicos: los `_`-prefijados y los
+    // marcados `protected`/`private` quedan fuera del patrón a propósito.
+    const PUBLIC_MEMBER = /^ {2}(?!(?:protected|private)\b)(?:(?:public|static|async|override|readonly|get|set)\s+)*([a-zA-Z]\w*)\s*\(/gm;
+    const publicMethods = [...read(baseRepository as string).matchAll(PUBLIC_MEMBER)].map(match => match[1] as string);
     expect(publicMethods.filter(name => name !== 'constructor')).toEqual([]);
   });
 
@@ -192,13 +229,15 @@ describe('guardas de capas', () => {
   });
 
   it('los services no conocen HTTP (ni req, ni res, ni códigos de estado sueltos)', () => {
-    const offenders = sourceFiles.filter(file => isService(file) && /\bres\.(status|json|send)\(|\breq\.(body|params|query)\b/.test(read(file)));
+    const offenders = sourceFiles.filter(
+      file => isService(file) && /\bres\.(status|json|send)\(|\breq\.(body|params|query)\b/.test(read(file))
+    );
     expect(list(offenders)).toEqual([]);
   });
 
   it('los handlers de eventos delegan en un service (no consultan la base)', () => {
     const offenders = sourceFiles.filter(
-      file => rel(file).includes('/src/events/index.js') && requiresOf(read(file)).some(spec => spec.includes('.repository'))
+      file => /\/src\/events\/index\.(?:js|ts)$/.test(rel(file)) && requiresOf(read(file)).some(spec => spec.includes('.repository'))
     );
     expect(list(offenders)).toEqual([]);
   });

@@ -29,3 +29,7 @@ keys/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Build de TypeScript
+dist/
+*.tsbuildinfo

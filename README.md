@@ -8,7 +8,7 @@
 > convenciones (capas, DTOs, `AppError`/`ApiResponse`, `logAudit`, kebab-case), partidas en servicios
 > independientes que se comunican por eventos.
 
-[![Node.js](https://img.shields.io/badge/Node.js-v20+-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-v24+-green.svg)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-workspaces-orange.svg)](https://pnpm.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-v16-blue.svg)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-Streams-red.svg)](https://redis.io/)
@@ -138,7 +138,7 @@ en vez de `../../../../`, y el paquete compartido se importa por ruta: `@plantil
 
 ## 🚀 Puesta en marcha
 
-**Requisitos:** Node 20+, pnpm 9+ (`corepack enable`), Docker.
+**Requisitos:** Node 24+, pnpm 9+ (`corepack enable`), Docker.
 
 ```bash
 # 1. Dependencias (la primera vez genera pnpm-lock.yaml: versiónalo)

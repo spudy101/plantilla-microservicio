@@ -5,7 +5,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=20",
+    "node": ">=24",
     "pnpm": ">=9"
   },
   "scripts": {
@@ -16,6 +16,9 @@
     "dev:person": "pnpm --filter @plantilla/person-service dev",
     "dev:notification": "pnpm --filter @plantilla/notification-service dev",
     "dev:audit": "pnpm --filter @plantilla/audit-service dev",
+    "comment_ts": "========== TYPESCRIPT ==========",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm run build && tsc -p tsconfig.json && pnpm -r typecheck",
     "comment2": "========== TESTING ==========",
     "test": "pnpm run test:arch && pnpm -r test",
     "test:arch": "jest --config jest.config.js",
@@ -24,8 +27,8 @@
     "db:migrate": "pnpm -r --filter \"./services/**\" db:migrate",
     "db:seed": "pnpm -r --filter \"./services/**\" db:seed",
     "comment4": "========== LINTING & FORMAT ==========",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "eslint . --ext .js,.ts",
+    "lint:fix": "eslint . --ext .js,.ts --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "comment5": "========== DOCKER ==========",
@@ -44,10 +47,17 @@
   "author": "spudy101",
   "license": "MIT",
   "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^24.19.2",
+    "@typescript-eslint/eslint-plugin": "^8.72.2",
+    "@typescript-eslint/parser": "^8.72.2",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-filenames-simple": "^0.9.0",
+    "jest": "^29.7.0",
     "prettier": "^3.8.2",
-    "jest": "^29.7.0"
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
   }
 }

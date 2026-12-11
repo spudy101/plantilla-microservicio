@@ -1,0 +1,17 @@
+{
+  // Proyecto de la raíz: solo las guardas de arquitectura (`tests/`), que son análisis estático y no
+  // pertenecen a ningún paquete. No emite nada (las corre Jest con ts-jest).
+  //
+  // Cada paquete tiene su propio tsconfig.json y se compila con `tsc -b`; el orden del monorepo lo
+  // da `pnpm -r build`, que corre los scripts en orden topológico de dependencias del workspace.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "jest"]
+  },
+  "include": ["tests/**/*.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

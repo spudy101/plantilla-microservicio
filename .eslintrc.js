@@ -9,7 +9,17 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 module.exports = {
   root: true,
-  ignorePatterns: ['**/node_modules/**', '**/coverage/**', '**/migrations/**', '**/seeders/**', '**/scripts/**', '.eslintrc.js'],
+  // dist: salida de `tsc`. generated: cliente de Prisma generado — no es código del proyecto.
+  ignorePatterns: [
+    '**/node_modules/**',
+    '**/coverage/**',
+    '**/dist/**',
+    '**/generated/**',
+    '**/migrations/**',
+    '**/seeders/**',
+    '**/scripts/**',
+    '.eslintrc.js'
+  ],
 
   env: {
     node: true,
@@ -87,7 +97,7 @@ module.exports = {
 
   overrides: [
     {
-      files: ['**/*.test.js', '**/tests/**/*.js'],
+      files: ['**/*.test.{js,ts}', '**/tests/**/*.{js,ts}'],
       rules: {
         'max-lines-per-function': 'off',
         'max-len': 'off',
@@ -100,17 +110,47 @@ module.exports = {
     },
     {
       // Únicos lugares donde se lee process.env (fail-fast centralizado)
-      files: ['**/config/**/*.js', '**/shared/src/config/**/*.js'],
+      files: ['**/config/**/*.{js,ts}', '**/shared/src/config/**/*.{js,ts}'],
       rules: { 'no-process-env': 'off', 'no-console': 'off' }
     },
     {
-      files: ['**/models/**/*.js'],
+      files: ['**/models/**/*.{js,ts}'],
       rules: { 'max-lines-per-function': 'off', 'max-len': 'off' }
     },
     {
-      // jest.config.js / babel.config.js no siguen kebab-case con sufijo de capa
-      files: ['**/jest.config.js'],
+      // jest.config.js / prisma.config.ts no siguen kebab-case con sufijo de capa
+      files: ['**/jest.config.js', '**/*.config.ts', '**/*.d.ts'],
       rules: { 'filenames-simple/naming-convention': 'off' }
+    },
+
+    // ── TypeScript (ver docs/typescript.md) ───────────────────────────────────
+    // Las mismas reglas del proyecto más las recomendadas de typescript-eslint. Las reglas base que
+    // TS ya cubre (o que reporta mal sobre sintaxis de tipos) se reemplazan por su versión de
+    // @typescript-eslint.
+    {
+      files: ['**/*.ts'],
+      parser: '@typescript-eslint/parser',
+      parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+      plugins: ['@typescript-eslint'],
+      extends: ['plugin:@typescript-eslint/recommended', 'prettier'],
+      rules: {
+        'no-undef': 'off', // tsc ya detecta identificadores no definidos
+        'no-unused-vars': 'off',
+        '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+        'no-use-before-define': 'off',
+        'no-shadow': 'off',
+        '@typescript-eslint/no-shadow': ['error', { allow: ['error', 'resolve', 'reject', 'next'] }],
+        // require() queda solo para cargas diferidas (cortar un ciclo de imports)
+        '@typescript-eslint/no-require-imports': 'off',
+        // Imports/exports nativos: `export =` e `import x = require()` no se usan
+        'no-restricted-syntax': [
+          'error',
+          { selector: 'TSExportAssignment', message: 'Usar `export default` / `export` (ver docs/typescript.md).' },
+          { selector: 'TSImportEqualsDeclaration', message: "Usar `import x from 'm'` (ver docs/typescript.md)." }
+        ],
+        // Un `namespace` fusionado con la clase es como se declaran los tipos asociados (XService.Deps)
+        '@typescript-eslint/no-namespace': 'off'
+      }
     }
   ]
 };

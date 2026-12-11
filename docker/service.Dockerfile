@@ -9,7 +9,7 @@
 # runner:  imagen mínima, usuario no-root, dumb-init para señales (SIGTERM de ECS).
 # ============================================================
 
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN corepack enable
 WORKDIR /repo
 
@@ -26,7 +26,7 @@ RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm ins
 RUN pnpm --filter "@plantilla/${SERVICE}" deploy --prod --legacy /out
 
 # ── STAGE 2: runner ──────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 RUN apk add --no-cache dumb-init
 
 WORKDIR /app
@@ -39,7 +39,7 @@ ENV NODE_ENV=production HOME=/tmp
 
 EXPOSE 4000
 
-# Healthcheck sin curl: fetch nativo de Node 20
+# Healthcheck sin curl: fetch nativo de Node
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 

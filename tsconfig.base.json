@@ -1,0 +1,37 @@
+{
+  // Opciones comunes a todos los paquetes del monorepo. Cada paquete extiende este archivo y solo
+  // declara su rootDir/outDir y sus referencias (ver docs/typescript.md).
+  //
+  // module/moduleResolution "node16": es lo que hace que TypeScript entienda los `exports` de
+  // packages/shared y los `imports` (`#config/*`, `#schemas/*`) de cada servicio, que este repo usa
+  // en todas partes. Emite CommonJS porque ningún package.json declara `"type": "module"`.
+  // (La plantilla de referencia usa "node10" porque es un solo paquete sin esos mapas.)
+  //
+  // Modo estricto completo: si `tsc` marca algo, se arregla — no se silencia con `any`.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "types": ["node"],
+
+    "allowJs": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    // composite + declaration: los servicios typechequean contra el .d.ts de shared, y `tsc -b`
+    // respeta el orden de build del monorepo solo.
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  }
+}

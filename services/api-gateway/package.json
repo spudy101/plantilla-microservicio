@@ -10,7 +10,7 @@
     "#middlewares/*": "./src/middlewares/*.js"
   },
   "scripts": {
-    "dev": "nodemon src/server.js",
+    "dev": "nodemon --exec \"tsx --conditions development src/server\"",
     "start": "node src/server.js",
     "test": "cross-env NODE_ENV=test jest --passWithNoTests",
     "test:coverage": "cross-env NODE_ENV=test jest --passWithNoTests --coverage"
@@ -20,7 +20,7 @@
       "src",
       "../../packages/shared/src"
     ],
-    "ext": "js,json"
+    "ext": "ts,js,json"
   },
   "dependencies": {
     "@plantilla/shared": "workspace:*",
@@ -30,10 +30,15 @@
     "http-proxy-middleware": "^3.0.5"
   },
   "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^24.19.2",
     "cross-env": "^7.0.3",
     "jest": "^29.7.0",
     "nodemon": "^3.1.11",
-    "supertest": "^7.1.4"
+    "supertest": "^7.1.4",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
   },
   "license": "MIT"
 }

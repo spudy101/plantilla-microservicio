@@ -1,6 +1,6 @@
 # plantilla-microservicio
 
-Monorepo pnpm de microservicios **Node 20+ / Express / Sequelize (Postgres)**: api-gateway, iam,
+Monorepo pnpm de microservicios **Node 24+ / Express / Sequelize (Postgres)**: api-gateway, iam,
 person, notification y audit, más `packages/shared` (infraestructura transversal sin negocio).
 
 El criterio general de diseño está en `.claude/CLAUDE.md` y en el skill `layered-backend`. Este

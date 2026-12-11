@@ -5,4 +5,5 @@ packages:
 # Dependencias con scripts de instalación nativos que pnpm debe permitir compilar.
 onlyBuiltDependencies:
   - bcrypt
+  - esbuild # lo usa tsx para ejecutar TypeScript sin compilar
   - sqlite3

@@ -30,9 +30,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Typecheck
+        # tsc en modo estricto sobre el monorepo. Durante la migración a TypeScript solo cubre los
+        # paquetes ya migrados (ver docs/typescript.md).
+        run: pnpm typecheck
+
       - name: Guardas de arquitectura
         # Análisis estático de las fronteras (SOLID / capas): falla rápido y sin base de datos.
-        # Ver docs/solid.md y tests/guards/solid-architecture.test.js
+        # Ver docs/solid.md y tests/guards/solid-architecture.test.ts
         run: pnpm run test:arch
 
       - name: Test
