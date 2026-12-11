@@ -21,6 +21,7 @@
 - [Estructura](#-estructura)
 - [Puesta en marcha](#-puesta-en-marcha)
 - [Flujo de ejemplo](#-flujo-de-ejemplo)
+- [SOLID y dependencias](#-solid-y-dependencias)
 - [Testing y calidad](#-testing-y-calidad)
 - [Documentación](#-documentación)
 - [Qué falta / próximos pasos](#-qué-falta--próximos-pasos)
@@ -54,6 +55,7 @@
 | Solo IAM firma tokens | Clave privada RS256 únicamente en `iam-service`; el resto solo tiene la pública. |
 | Trazabilidad de punta a punta | `X-Correlation-Id` viaja gateway → servicio → evento → handler → auditoría. |
 | Idempotencia | El bus entrega "al menos una vez"; los consumidores deduplican por `eventId` (Redis) y con restricciones `UNIQUE` en BD. |
+| La lógica de negocio no importa infraestructura | La recibe por `constructor(deps = {})`. Base de datos, correo, hash de contraseñas y llamadas a otros servicios viven detrás de puertos; cambiar el proveedor no toca un service. Verificado por `pnpm run test:arch`. |
 
 Detalle: [`docs/architecture.md`](docs/architecture.md).
 
@@ -100,8 +102,9 @@ Cada servicio publica su OpenAPI en `GET /docs` (p.ej. `http://localhost:4001/do
 │           ├── database/           # createDatabase (carga *.model.js), ensure-schema
 │           ├── events/             # EventBus + adapters (memory | redis-streams | sns-sqs), idempotencia
 │           ├── http/               # ServiceClient (llamadas internas con correlationId + API key + retries)
+│           ├── infra/              # callProvider (timeout/reintentos/log de todo SDK externo), cliente Redis
 │           ├── middlewares/        # correlation, security, auth, rbac, rate-limit, audit-context, error…
-│           ├── repositories/       # BaseRepository
+│           ├── repositories/       # BaseRepository (sin CRUD genérico: solo helpers protegidos)
 │           ├── utils/              # app-error, app-response, logger(+logAudit), jwt, encryption, hash, masking…
 │           ├── validators/         # BaseValidator
 │           └── dtos/               # MetadataDTO / ListResponseDTO
@@ -110,8 +113,10 @@ Cada servicio publica su OpenAPI en `GET /docs` (p.ej. `http://localhost:4001/do
 │   └── <x>-service/
 │       ├── src/
 │       │   ├── config/             # index.js (carga .env — SIEMPRE el primer require), database.js (sequelize-cli)
+│       │   ├── constants/          # domain-enums.js: estados y catálogos del dominio (única puerta)
+│       │   ├── infra/              # PUERTOS + adaptadores: email-sender, user-directory, password-hasher
 │       │   ├── schemas/            # CAPA DE DATOS: models/ + repositories/ + index.js (conexión)
-│       │   ├── modules/<dominio>/  # controllers/ services/ routes/ dtos/ validators/
+│       │   ├── modules/<dominio>/  # controllers/ services/ routes/ dtos/ validators/ policies/
 │       │   ├── events/index.js     # handlers de eventos que consume
 │       │   ├── docs/openapi.js
 │       │   ├── app.js              # extiende BaseApp: monta rutas
@@ -122,6 +127,7 @@ Cada servicio publica su OpenAPI en `GET /docs` (p.ej. `http://localhost:4001/do
 ├── docker/                         # service.Dockerfile (uno para todos) + entrypoint.sh
 ├── docker-compose.yml              # Postgres + Redis + 5 servicios
 ├── scripts/generate-keys.util.js   # genera claves y crea services/*/.env
+├── tests/guards/                   # guardas de arquitectura del monorepo (pnpm run test:arch)
 └── docs/
 ```
 
@@ -182,10 +188,48 @@ curl localhost:4000/api/v1/notifications   -H "Authorization: Bearer $TOKEN"
 
 ---
 
+## 🧩 SOLID y dependencias
+
+La regla que ordena todo el código: **la lógica de negocio no importa infraestructura, la recibe.**
+
+```js
+class NotificationDeliveryService {
+  constructor(deps = {}) {
+    this.notifications = deps.notificationRepository ?? notificationRepository;
+    this.emailSender = deps.emailSender ?? emailSender;      // puerto EmailSender, no SES
+    this.userDirectory = deps.userDirectory ?? userDirectory; // puerto, no una llamada HTTP
+  }
+}
+module.exports = Object.assign(new NotificationDeliveryService(), { NotificationDeliveryService });
+```
+
+Un service no sabe que la base es Postgres con Sequelize, que el correo sale por SES, que la
+contraseña se hashea con bcrypt ni que el email de un usuario se pide a iam por HTTP. Cada una de
+esas capacidades tiene un **puerto** y su **adaptador** en el `src/infra/` del servicio dueño:
+
+| Puerto | Adaptadores hoy | Cambiar de proveedor = |
+| --- | --- | --- |
+| `EmailSender` | `ConsoleEmailSender`, `SesEmailSender` | otra clase `extends EmailSender` + un `case` en `createEmailSender` |
+| `UserDirectory` | `IamUserDirectory` (HTTP `/internal`) | otro adaptador (cache local, gRPC…) |
+| `PasswordHasher` | `BcryptPasswordHasher` | otro adaptador (argon2, KMS) |
+| `EventBus` (transporte) | memory · redis-streams · sns-sqs | `EVENT_BUS_DRIVER` |
+
+**Ningún service y ningún test de negocio cambia en ninguno de esos casos.** Por eso los services se
+testean con dobles de tres líneas, sin base de datos, sin AWS y sin `jest.mock`.
+
+Las fronteras no dependen de la buena voluntad: `pnpm run test:arch` analiza el código fuente y
+falla si alguien importa `sequelize` en un service, llama a un SDK fuera de un `infra/`, usa un
+repositorio sin inyectarlo o esconde una regla de negocio en la capa de datos.
+
+Detalle completo, con el antes/después de cada principio: [`docs/solid.md`](docs/solid.md).
+
+---
+
 ## 🧪 Testing y calidad
 
 ```bash
-pnpm test        # todos los paquetes (sin Postgres/Redis: SQLite + bus en memoria)
+pnpm test        # guardas de arquitectura + todos los paquetes (sin Postgres/Redis: SQLite + bus en memoria)
+pnpm run test:arch  # solo las guardas SOLID / de capas (análisis estático, <2 s)
 pnpm lint        # mismas reglas que plantilla-base (kebab-case, require-await, no-process-env…)
 pnpm format
 ```
@@ -202,6 +246,7 @@ CI (`.github/workflows/ci.yml`): lint + tests y build de la imagen Docker de cad
 | [`docs/events.md`](docs/events.md) | Bus de eventos, sobre estándar, garantías, idempotencia, DLQ, catálogo |
 | [`docs/auth.md`](docs/auth.md) | JWT RS256, sesiones, refresh rotativo, revocación, RBAC, llamadas internas |
 | [`docs/conventions.md`](docs/conventions.md) | Capas, nombres, plantillas de código, **cómo agregar un endpoint o un servicio nuevo** |
+| [`docs/solid.md`](docs/solid.md) | **Inversión de dependencias, puertos y adaptadores**, responsabilidad única, qué verifica cada guarda |
 
 ---
 
@@ -215,6 +260,8 @@ cuando un proyecto los necesite):
 - **Transactional outbox**: hoy los eventos se publican después del commit con `publishSafe`; si el
   broker cae justo ahí el evento se pierde (queda logueado). Para flujos críticos, guardar el evento
   en una tabla `outbox` dentro de la misma transacción y publicarlo con un worker.
+- **Unit of Work** (puerto de transacciones): hoy cada operación escribe en una sola tabla, así que
+  no hace falta. Ver el cierre de [`docs/solid.md`](docs/solid.md) para dónde iría cuando aparezca.
 - Rate limit distribuido (store Redis) y tracing distribuido (OpenTelemetry).
 - Infraestructura (Terraform): se adapta desde [`terraform-base`](https://github.com/spudy101/terraform-base)
   con un servicio ECS + ECR por microservicio, un topic SNS y una cola SQS (con DLQ) por consumidor.

@@ -38,6 +38,33 @@ Reglas del HTTP interno:
 - `ServiceClient` propaga `X-Correlation-Id`, aplica timeout y reintenta solo errores transitorios en
   métodos idempotentes.
 
+## Dirección de las dependencias
+
+Dentro de cada servicio, la lógica de negocio **no importa infraestructura: la recibe**. Es la regla
+que hace que cambiar de proveedor o de ORM no se propague a las reglas del dominio.
+
+```
+routes → controllers → services ──→ repositories → models → Sequelize
+                          │              ▲
+                          │              └─ único lugar con where, include y columnas
+                          └──→ puerto de src/infra/ ──→ adaptador ──→ SDK del proveedor
+```
+
+| Capacidad externa | Puerto | Adaptadores hoy | Dueño |
+| --- | --- | --- | --- |
+| Enviar correo | `EmailSender` | `ConsoleEmailSender`, `SesEmailSender` | notification-service |
+| Resolver el contacto de un usuario | `UserDirectory` | `IamUserDirectory` (HTTP `/internal`) | notification-service |
+| Hashear contraseñas | `PasswordHasher` | `BcryptPasswordHasher` | iam-service |
+| Transportar eventos | `EventBus` | memory, redis-streams, sns-sqs | packages/shared |
+| Persistir | repositorios (`extends BaseRepository`) | Sequelize + Postgres | cada servicio |
+
+Cambiar un proveedor es escribir otro adaptador del mismo puerto: ningún service y ningún test de
+negocio cambia. Toda llamada a un SDK pasa por `callProvider`
+(`packages/shared/src/infra/provider-call.util.js`): timeout, reintentos acotados y una línea de log.
+
+Las fronteras se verifican con `pnpm run test:arch` (análisis estático del código fuente).
+Detalle y antes/después de cada principio: [`solid.md`](solid.md).
+
 ## Pipeline de un request
 
 ```
