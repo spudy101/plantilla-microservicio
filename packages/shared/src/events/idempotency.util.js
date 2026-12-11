@@ -7,7 +7,7 @@
 // Redis (SET NX con TTL) si está disponible; si no, memoria (por proceso).
 // Para efectos críticos (cobros, etc.) usar además una restricción UNIQUE en BD.
 
-const redisClient = require('../utils/redis.util');
+const redisClient = require('../infra/redis.util');
 
 const KEY_PREFIX = 'events:processed:';
 const TTL_SECONDS = 7 * 24 * 60 * 60; // 7 días

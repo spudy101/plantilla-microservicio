@@ -1,6 +1,6 @@
 // packages/shared/src/base/base.server.js
 
-const redisClient = require('../utils/redis.util');
+const redisClient = require('../infra/redis.util');
 const { logger, setAuditSink } = require('../utils/logger.util');
 const RequestContext = require('../utils/request-context.util');
 const EventBusRegistry = require('../events/event-bus');

@@ -1,4 +1,4 @@
-// packages/shared/src/utils/redis.util.js
+// packages/shared/src/infra/redis.util.js
 //
 // Cliente Redis OPCIONAL. Si Redis no está (o REDIS_ENABLED=false) el servicio
 // sigue funcionando: los consumidores deben chequear isAvailable() y caer a su
@@ -6,7 +6,7 @@
 
 const Redis = require('ioredis');
 const { redis: redisConfig } = require('../config/env');
-const { logger } = require('./logger.util');
+const { logger } = require('../utils/logger.util');
 
 const CONNECT_TIMEOUT_MS = 5000;
 const MAX_RETRY_DELAY_MS = 5000;

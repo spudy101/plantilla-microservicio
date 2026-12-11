@@ -3,7 +3,7 @@
 // Textos por tipo de notificación. Centralizados para poder moverlos a BD o a
 // un CMS sin tocar los handlers.
 
-const { CATEGORIES } = require('#schemas/models/notification.model');
+const { CATEGORIES } = require('#constants/domain-enums');
 
 const NotificationTemplates = {
   welcome: ({ firstName }) => ({

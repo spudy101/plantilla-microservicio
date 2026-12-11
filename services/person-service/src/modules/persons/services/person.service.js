@@ -1,9 +1,14 @@
 // services/person-service/src/modules/persons/services/person.service.js
+//
+// Reglas del perfil de una persona. Lo que hay acá: qué campos son obligatorios para crear,
+// que un documento no se repita, qué se audita y qué se publica.
+//
+// Lo que NO hay: Sequelize, nombres de columna y cifrado. El repositorio recibe y devuelve
+// datos de dominio en claro (SOLID: D). Cambiar el ORM o el formato at-rest de la PII no
+// toca este archivo.
 
 const AppError = require('@plantilla/shared/utils/app-error.util');
 const PaginationHelper = require('@plantilla/shared/utils/pagination.util');
-const EncryptionUtil = require('@plantilla/shared/utils/encryption.util');
-const HashUtil = require('@plantilla/shared/utils/hash.util');
 const EventBus = require('@plantilla/shared/events/event-bus');
 const { logAudit } = require('@plantilla/shared/utils/logger.util');
 const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
@@ -11,10 +16,28 @@ const personRepository = require('#schemas/repositories/person.repository');
 const { MyProfileDTO, AdminPersonComponent, AdminPersonListDTO } = require('../dtos/person.dto');
 
 const ENTITY = { entityType: 'Person' };
+const PROFILE_FIELDS = ['firstName', 'lastName', 'nationalId', 'phone', 'birthDate'];
 
 class PersonService {
+  /**
+   * @param {Object} [deps]
+   * @param {Object} [deps.personRepository] - findById, findByUserId, isNationalIdTakenByAnother,
+   *                                           searchPaginated, createProfile, updateProfile,
+   *                                           findOrCreateByUserId
+   * @param {Object} [deps.eventBus]         - publishSafe
+   */
+  constructor(deps = {}) {
+    this.persons = deps.personRepository ?? personRepository;
+    this._eventBus = deps.eventBus ?? null;
+  }
+
+  /** @private */
+  get events() {
+    return this._eventBus ?? EventBus.get();
+  }
+
   async getMe(userId) {
-    const person = await personRepository.findByUserId(userId);
+    const person = await this.persons.findByUserId(userId);
     if (!person) {
       throw AppError.notFound('Perfil no encontrado');
     }
@@ -27,39 +50,33 @@ class PersonService {
    * que no pasó por el evento de registro).
    */
   async updateMe(userId, data) {
-    const changes = this.#buildChanges(data);
-    const existing = await personRepository.findByUserId(userId);
+    const profile = this.#pickProvidedFields(data);
+    const existing = await this.persons.findByUserId(userId);
 
-    const nationalIdTaken =
-      changes.national_id_hash && (await personRepository.existsByNationalIdHash(changes.national_id_hash, existing?.person_id));
-    if (nationalIdTaken) {
+    if (await this.persons.isNationalIdTakenByAnother(profile.nationalId, existing?.person_id)) {
       throw AppError.conflict('El documento ya está registrado por otra persona');
     }
 
-    let person;
-    if (existing) {
-      person = await existing.update(changes);
-    } else {
-      if (!changes.first_name || !changes.last_name) {
-        throw AppError.badRequest('Nombre y apellido son requeridos para crear el perfil');
-      }
-      person = await personRepository.create({ user_id: userId, ...changes });
-    }
+    const person = existing
+      ? await this.persons.updateProfile(existing.person_id, profile)
+      : await this.#createProfile(userId, profile);
 
-    const changedFields = Object.keys(data).filter(k => data[k] !== undefined);
-    await EventBus.get().publishSafe(EVENT_TYPES.PERSON_UPDATED, { personId: person.person_id, userId, changedFields });
+    const changedFields = Object.keys(profile);
+    await this.events.publishSafe(EVENT_TYPES.PERSON_UPDATED, {
+      personId: person.person_id,
+      userId,
+      changedFields
+    });
     logAudit('PERSON_PROFILE_UPDATED', userId, { changedFields }, { ...ENTITY, entityId: person.person_id });
 
     return MyProfileDTO(person);
   }
 
-  /**
-   * Handler de iam.user.registered. Idempotente: si el perfil ya existe no hace nada.
-   */
+  /** Handler de iam.user.registered. Idempotente: si el perfil ya existe no hace nada. */
   async createFromRegistration({ userId, firstName, lastName }) {
-    const [person, created] = await personRepository.findOrCreateByUserId(userId, { first_name: firstName, last_name: lastName });
+    const [person, created] = await this.persons.findOrCreateByUserId(userId, { firstName, lastName });
     if (created) {
-      await EventBus.get().publishSafe(EVENT_TYPES.PERSON_CREATED, { personId: person.person_id, userId });
+      await this.events.publishSafe(EVENT_TYPES.PERSON_CREATED, { personId: person.person_id, userId });
       logAudit('PERSON_CREATED_FROM_REGISTRATION', userId, {}, { ...ENTITY, entityId: person.person_id });
     }
     return person;
@@ -68,14 +85,14 @@ class PersonService {
   async adminList(query, adminUserId) {
     const paginationParams = PaginationHelper.getPaginationParams(query);
     const searchTerm = query.search || null;
-    const { rows, count } = await personRepository.findAllPaginated({}, paginationParams, searchTerm);
+    const { rows, count } = await this.persons.searchPaginated(searchTerm, paginationParams);
 
     logAudit('ADMIN_PERSONS_LISTED', adminUserId, { totalItems: count, page: paginationParams.page }, ENTITY);
     return AdminPersonListDTO(rows, PaginationHelper.buildListMetadata(count, paginationParams, {}, searchTerm));
   }
 
   async adminGetById(personId, adminUserId) {
-    const person = await personRepository.findById(personId);
+    const person = await this.persons.findById(personId);
     if (!person) {
       throw AppError.notFound('Persona no encontrada');
     }
@@ -83,27 +100,22 @@ class PersonService {
     return AdminPersonComponent(person);
   }
 
-  // Mapea el body camelCase a columnas, cifrando PII. Solo incluye lo que vino.
-  #buildChanges({ firstName, lastName, nationalId, phone, birthDate }) {
-    const changes = {};
-    if (firstName !== undefined) {
-      changes.first_name = firstName;
+  /** @private */
+  #createProfile(userId, profile) {
+    if (!profile.firstName || !profile.lastName) {
+      throw AppError.badRequest('Nombre y apellido son requeridos para crear el perfil');
     }
-    if (lastName !== undefined) {
-      changes.last_name = lastName;
-    }
-    if (nationalId !== undefined) {
-      changes.national_id_encrypted = nationalId ? EncryptionUtil.encrypt(nationalId) : null;
-      changes.national_id_hash = nationalId ? HashUtil.hashForSearch(nationalId) : null;
-    }
-    if (phone !== undefined) {
-      changes.phone_encrypted = phone ? EncryptionUtil.encrypt(phone) : null;
-    }
-    if (birthDate !== undefined) {
-      changes.birth_date = birthDate;
-    }
-    return changes;
+    return this.persons.createProfile({ userId, ...profile });
+  }
+
+  /**
+   * Solo los campos que el cliente mandó: `undefined` significa "no tocar".
+   * @private
+   */
+  // eslint-disable-next-line class-methods-use-this
+  #pickProvidedFields(data) {
+    return Object.fromEntries(PROFILE_FIELDS.filter(field => data[field] !== undefined).map(field => [field, data[field]]));
   }
 }
 
-module.exports = new PersonService();
+module.exports = Object.assign(new PersonService(), { PersonService });

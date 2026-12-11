@@ -1,148 +1,149 @@
-// packages/shared/src/repositories/base.repository.js (portado sin cambios de plantilla-base)
+// packages/shared/src/repositories/base.repository.js
+//
+// Base de TODOS los repositorios. A propósito **no** expone un CRUD genérico.
+//
+// Por qué (SOLID: L + I):
+//   Una base con `update`/`delete`/`findAll(where)` públicos obliga a cada tabla a heredar
+//   operaciones que puede no admitir —un rastro de auditoría es append-only y tendría que
+//   sobreescribirlas para lanzar "no soportado": el hijo deja de poder reemplazar al padre—
+//   y deja que un service escriba `repo.findAll({ status: { [Op.in]: [...] } })`, o sea, que la
+//   lógica de negocio hable el idioma de Sequelize.
+//
+// Lo que sí da: los **bloques de construcción** (prefijo `_`, de uso interno del repositorio)
+// para armar consultas, paginar y buscar. Cada repositorio declara encima de ellos sus propios
+// métodos públicos, con nombre de negocio (`findActiveByNames`, `markSent`, `revokeAllForUser`).
+//
+//   class RoleRepository extends BaseRepository {
+//     constructor() { super(models.Role); }
+//     findByCode(code) { return this._findOne({ code, is_active: true }); }   // público: negocio
+//   }
+//
+// Cambiar de ORM = reescribir esta clase y los repositorios. Ningún service se toca.
+
 const { Op } = require('sequelize');
+
+const DEFAULT_SORT_FIELD = 'created_at';
 
 class BaseRepository {
   /**
-   * @param {import('sequelize').Model} model
-   * @param {object} [config]
-   * @param {string[]}  [config.searchFields]   - Campos donde aplica iLike
-   * @param {string}    [config.filterIdField]  - Campo FK del filtro secundario (ej: 'country_id')
-   * @param {string}    [config.filterIdKey]    - Clave del objeto filters (ej: 'countryId')
-   * @param {object[]}  [config.defaultInclude] - Include por defecto para findAllPaginated
+   * @param {import('sequelize').ModelStatic} model
    */
-  constructor(model, config = {}) {
+  constructor(model) {
     this.model = model;
-    this._searchFields = config.searchFields ?? [];
-    this._filterIdField = config.filterIdField ?? null;
-    this._filterIdKey = config.filterIdKey ?? null;
-    this._defaultInclude = config.defaultInclude ?? [];
   }
 
-  // ─── Queries ──────────────────────────────────────────────────────────────
+  // ─── Lecturas (protegidas: las usa el propio repositorio) ──────────────────
 
-  findById(id, options = {}) {
-    return this.model.findOne({
-      where: { [this.model.primaryKeyAttribute]: id },
-      ...options
-    });
+  /** @protected */
+  _findByPk(id, options = {}) {
+    return this.model.findOne({ where: { [this.model.primaryKeyAttribute]: id }, ...options });
   }
 
-  findOne(criteria, options = {}) {
+  /** @protected */
+  _findOne(criteria, options = {}) {
     return this.model.findOne({ where: criteria, ...options });
   }
 
-  findAll(criteria = {}, options = {}) {
+  /** @protected */
+  _findAll(criteria = {}, options = {}) {
     return this.model.findAll({ where: criteria, ...options });
   }
 
-  findAndCountAll(criteria = {}, options = {}) {
-    return this.model.findAndCountAll({ where: criteria, ...options });
-  }
-
-  count(criteria = {}, options = {}) {
+  /** @protected */
+  _count(criteria = {}, options = {}) {
     return this.model.count({ where: criteria, ...options });
   }
 
-  async exists(criteria) {
-    return (await this.count(criteria)) > 0;
+  /** @protected */
+  async _exists(criteria) {
+    return (await this._count(criteria)) > 0;
   }
 
-  // ─── Paginated ────────────────────────────────────────────────────────────
+  // ─── Escrituras (protegidas) ──────────────────────────────────────────────
 
-  /**
-   * Paginación estándar con filtros, búsqueda e includes.
-   *
-   * Cuando se llama sin argumentos extra, usa la configuración declarada en
-   * el constructor (searchFields, filterIdField/Key, defaultInclude).
-   * Los subrepositories pueden sobreescribir pasando sus propios parámetros
-   * para casos que se desvían del patrón estándar.
-   *
-   * @param {object} filters          - { isActive, [filterIdKey], ... }
-   * @param {object} paginationParams - { limit, offset, sortBy, order }
-   * @param {string} [searchTerm]
-   * @param {object} [extraOptions]   - Opciones Sequelize adicionales (include, attributes…)
-   * @param {object} [extraOptions._extraFilters] - Filtros extra que se mergean al WHERE
-   * @param {string[]} [extraOptions._searchFields] - Sobreescribe searchFields del constructor
-   */
-  findAllPaginated(filters = {}, paginationParams = {}, searchTerm = null, extraOptions = {}) {
-    const { limit, offset, sortBy, order } = paginationParams;
-
-    // ── Criteria ──
-    const criteria = {};
-
-    if (filters.isActive !== undefined) {
-      criteria.is_active = filters.isActive;
-    }
-
-    if (this._filterIdField && this._filterIdKey && filters[this._filterIdKey]) {
-      criteria[this._filterIdField] = filters[this._filterIdKey];
-    }
-
-    // Filtros extra que los repos hijos necesiten agregar al WHERE
-    const extraFilters = extraOptions._extraFilters ?? {};
-    Object.assign(criteria, extraFilters);
-
-    // ── Search ──
-    const searchFields = extraOptions._searchFields ?? this._searchFields;
-    let whereCondition = { ...criteria };
-
-    if (searchTerm && searchFields.length > 0) {
-      whereCondition = {
-        [Op.and]: [criteria, { [Op.or]: searchFields.map(f => ({ [f]: { [Op.iLike]: `%${searchTerm}%` } })) }]
-      };
-    }
-
-    // ── SortBy seguro: solo permite columnas que existen en el modelo ──
-    const modelAttributes = Object.keys(this.model.rawAttributes);
-    const safeSortBy = modelAttributes.includes(sortBy) ? sortBy : 'created_at';
-
-    // ── Include ──
-    const cleanExtra = { ...extraOptions };
-    delete cleanExtra._searchFields;
-    delete cleanExtra._extraFilters;
-    const include = cleanExtra.include ?? this._defaultInclude;
-
-    return this.model.findAndCountAll({
-      where: whereCondition,
-      limit,
-      offset,
-      order: [[safeSortBy, order]],
-      ...cleanExtra,
-      include
-    });
-  }
-
-  // ─── Writes ───────────────────────────────────────────────────────────────
-
-  create(data, options = {}) {
+  /** @protected */
+  _create(data, options = {}) {
     return this.model.create(data, options);
   }
 
-  async update(id, data, options = {}) {
-    const instance = await this.findById(id, options);
-    if (!instance) {
-      return null;
-    }
-    return instance.update(data, options);
+  /**
+   * UPDATE ... WHERE. Devuelve cuántas filas cambiaron, no la instancia: así el service
+   * recibe un dato y no un objeto del ORM del que podría seguir tirando (`row.update(...)`).
+   * @protected
+   * @returns {Promise<number>}
+   */
+  async _updateWhere(data, criteria, options = {}) {
+    const [affected] = await this.model.update(data, { where: criteria, ...options });
+    return affected;
   }
 
-  delete(id, options = {}) {
-    return this.model.destroy({
-      where: { [this.model.primaryKeyAttribute]: id },
-      ...options
-    });
+  /**
+   * UPDATE por clave primaria.
+   * @protected
+   * @returns {Promise<Object|null>} la fila ya actualizada, o null si no existía
+   */
+  async _updateByPk(id, data, options = {}) {
+    const affected = await this._updateWhere(data, { [this.model.primaryKeyAttribute]: id }, options);
+    return affected === 0 ? null : this._findByPk(id, options);
   }
 
-  bulkCreate(data, options = {}) {
-    return this.model.bulkCreate(data, options);
-  }
-
-  bulkUpdate(data, criteria, options = {}) {
-    return this.model.update(data, { where: criteria, ...options });
-  }
-
-  bulkDelete(criteria, options = {}) {
+  /** @protected */
+  _destroyWhere(criteria, options = {}) {
     return this.model.destroy({ where: criteria, ...options });
+  }
+
+  /** @protected */
+  _bulkCreate(rows, options = {}) {
+    return this.model.bulkCreate(rows, options);
+  }
+
+  // ─── Paginación y búsqueda ────────────────────────────────────────────────
+
+  /**
+   * Solo permite ordenar por columnas que existen en el modelo (el `sortBy` viene del query).
+   * @protected
+   */
+  _safeSortBy(sortBy) {
+    return Object.keys(this.model.rawAttributes).includes(sortBy) ? sortBy : DEFAULT_SORT_FIELD;
+  }
+
+  /**
+   * WHERE con búsqueda parcial (iLike) sobre varios campos, combinada con el criterio base.
+   * @protected
+   */
+  _searchWhere(criteria, term, fields = []) {
+    if (!term || fields.length === 0) {
+      return { ...criteria };
+    }
+    return { [Op.and]: [criteria, { [Op.or]: fields.map(field => ({ [field]: { [Op.iLike]: `%${term}%` } })) }] };
+  }
+
+  /**
+   * findAndCountAll paginado. El repositorio hijo decide el criterio y qué se busca;
+   * acá solo se arma la consulta.
+   *
+   * @protected
+   * @param {Object} criteria                           - WHERE ya en columnas de la tabla
+   * @param {{ limit: number, offset: number, sortBy?: string, order?: string }} pagination
+   * @param {Object} [options]
+   * @param {{ term?: string|null, fields?: string[] }} [options.search]
+   * @param {Object[]} [options.include]
+   * @param {string[]} [options.attributes]
+   * @param {string}   [options.sortField]              - fuerza la columna de orden (ignora sortBy)
+   * @returns {Promise<{ rows: Object[], count: number }>}
+   */
+  _paginate(criteria, pagination, options = {}) {
+    const { limit, offset, sortBy, order = 'DESC' } = pagination;
+    const { search = {}, include, attributes, sortField } = options;
+
+    return this.model.findAndCountAll({
+      where: this._searchWhere(criteria, search.term, search.fields),
+      limit,
+      offset,
+      order: [[sortField ?? this._safeSortBy(sortBy), order]],
+      ...(include && { include }),
+      ...(attributes && { attributes })
+    });
   }
 }
 

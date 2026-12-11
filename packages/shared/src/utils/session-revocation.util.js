@@ -10,7 +10,7 @@
 // Sin Redis cae a un Map en memoria (solo protege al propio proceso): suficiente
 // en desarrollo, NO en producción con varias réplicas.
 
-const redisClient = require('./redis.util');
+const redisClient = require('../infra/redis.util');
 const { logger } = require('./logger.util');
 const { jwt: jwtConfig } = require('../config/env');
 

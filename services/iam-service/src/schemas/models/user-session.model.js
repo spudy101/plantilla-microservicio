@@ -4,8 +4,7 @@
 // al rotar se reemplaza; si llega un refresh con otro jti → reuse attack.
 
 const { DataTypes } = require('sequelize');
-
-const SESSION_STATUS = Object.freeze({ ACTIVE: 'ACTIVE', REVOKED: 'REVOKED', EXPIRED: 'EXPIRED' });
+const { SESSION_STATUS } = require('#constants/domain-enums');
 
 module.exports = sequelize => {
   const UserSession = sequelize.define(
@@ -33,4 +32,3 @@ module.exports = sequelize => {
   return UserSession;
 };
 
-module.exports.SESSION_STATUS = SESSION_STATUS;

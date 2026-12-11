@@ -9,7 +9,7 @@
 //     se reintenta con XAUTOCLAIM. Tras MAX_ATTEMPTS va al stream `<stream>:dlq`.
 
 const os = require('node:os');
-const redisClient = require('../../utils/redis.util');
+const redisClient = require('../../infra/redis.util');
 const { logger } = require('../../utils/logger.util');
 
 const BLOCK_MS = 5000;

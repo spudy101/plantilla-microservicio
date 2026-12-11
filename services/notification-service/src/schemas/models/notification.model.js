@@ -7,10 +7,7 @@
 // duplica la notificación (idempotencia a nivel de BD, además del bus).
 
 const { DataTypes } = require('sequelize');
-
-const CHANNELS = Object.freeze({ IN_APP: 'IN_APP', EMAIL: 'EMAIL' });
-const STATUS = Object.freeze({ PENDING: 'PENDING', SENT: 'SENT', FAILED: 'FAILED' });
-const CATEGORIES = Object.freeze({ WELCOME: 'WELCOME', SECURITY: 'SECURITY', ACCOUNT: 'ACCOUNT', GENERAL: 'GENERAL' });
+const { CATEGORIES, STATUS } = require('#constants/domain-enums');
 
 module.exports = sequelize => {
   const Notification = sequelize.define(
@@ -38,6 +35,3 @@ module.exports = sequelize => {
   return Notification;
 };
 
-module.exports.CHANNELS = CHANNELS;
-module.exports.STATUS = STATUS;
-module.exports.CATEGORIES = CATEGORIES;

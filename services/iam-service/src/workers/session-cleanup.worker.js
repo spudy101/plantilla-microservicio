@@ -13,6 +13,15 @@ const MS_PER_MINUTE = 60000;
 class SessionCleanupWorker {
   #timer = null;
 
+  /**
+   * @param {Object} [deps]
+   * @param {Object} [deps.sessionRepository] - expireStale
+   */
+  constructor(deps = {}) {
+    this.sessions = deps.sessionRepository ?? sessionRepository;
+    this.idleMinutes = deps.idleMinutes ?? config.auth.sessionIdleMinutes;
+  }
+
   start() {
     if (!config.workers.enabled || this.#timer) {
       return;
@@ -31,8 +40,8 @@ class SessionCleanupWorker {
   runOnce() {
     return RequestContext.runAsWorker('iam.session-cleanup', async () => {
       try {
-        const idleCutoff = new Date(Date.now() - config.auth.sessionIdleMinutes * MS_PER_MINUTE);
-        const expired = await sessionRepository.expireStale(idleCutoff);
+        const idleCutoff = new Date(Date.now() - this.idleMinutes * MS_PER_MINUTE);
+        const expired = await this.sessions.expireStale(idleCutoff);
         if (expired.length) {
           logAudit('SESSIONS_EXPIRED', 'system', { count: expired.length }, { entityType: 'UserSession' });
         }
@@ -45,4 +54,4 @@ class SessionCleanupWorker {
   }
 }
 
-module.exports = new SessionCleanupWorker();
+module.exports = Object.assign(new SessionCleanupWorker(), { SessionCleanupWorker });

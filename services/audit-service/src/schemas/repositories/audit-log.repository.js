@@ -1,17 +1,32 @@
 // services/audit-service/src/schemas/repositories/audit-log.repository.js
 //
-// NO extiende BaseRepository a propósito: un rastro de auditoría no debe tener
-// update/delete. Solo append + consultas.
+// Rastro APPEND-ONLY: este repositorio expone `append` y lecturas, y nada más.
+//
+// Puede extender BaseRepository sin romper Liskov justamente porque esa base no trae un
+// CRUD genérico: no hereda `update` ni `delete` públicos que después tendría que
+// sobreescribir lanzando "no soportado" (SOLID: L).
 
 const { Op } = require('sequelize');
+const BaseRepository = require('@plantilla/shared/repositories/base.repository');
 const { models } = require('#schemas');
 
 const MAX_TEXT = 500;
 const truncate = value => (value == null ? null : String(value).slice(0, MAX_TEXT));
 
-class AuditLogRepository {
+/** Filtros de la API (camelCase) → columnas. */
+const FILTER_COLUMNS = Object.freeze({
+  actorId: 'actor_id',
+  action: 'action',
+  service: 'service',
+  outcome: 'outcome',
+  entityType: 'entity_type',
+  entityId: 'entity_id',
+  correlationId: 'correlation_id'
+});
+
+class AuditLogRepository extends BaseRepository {
   constructor() {
-    this.model = models.AuditLog;
+    super(models.AuditLog);
   }
 
   /**
@@ -21,10 +36,10 @@ class AuditLogRepository {
    * @returns {Promise<boolean>} true si se insertó
    */
   async append(record, eventId = null) {
-    if (eventId && (await this.model.count({ where: { event_id: eventId } }))) {
+    if (eventId && (await this._count({ event_id: eventId }))) {
       return false;
     }
-    await this.model.create({
+    await this._create({
       event_id: eventId,
       action: record.action,
       actor_id: record.actorId ?? null,
@@ -49,36 +64,31 @@ class AuditLogRepository {
   }
 
   findById(auditId) {
-    return this.model.findByPk(auditId);
+    return this._findByPk(auditId);
   }
 
   /**
-   * @param {{ actorId?, action?, service?, outcome?, entityType?, entityId?, correlationId?, dateFrom?, dateTo? }} filters
-   * @param {{ limit, offset, order }} paginationParams
+   * Búsqueda paginada por los filtros de la API. El rango de fechas y los operadores de
+   * Sequelize viven acá: el service solo pasa los filtros ya validados.
+   *
+   * @param {{ actorId?, action?, service?, outcome?, entityType?, entityId?, correlationId?,
+   *           dateFrom?, dateTo? }} filters
+   * @returns {Promise<{ rows: Object[], count: number }>}
    */
-  findAllPaginated(filters, { limit, offset, order }) {
-    const where = {};
-    const map = {
-      actorId: 'actor_id',
-      action: 'action',
-      service: 'service',
-      outcome: 'outcome',
-      entityType: 'entity_type',
-      entityId: 'entity_id',
-      correlationId: 'correlation_id'
-    };
-    for (const [key, column] of Object.entries(map)) {
+  searchPaginated(filters, paginationParams) {
+    const criteria = {};
+    for (const [key, column] of Object.entries(FILTER_COLUMNS)) {
       if (filters[key]) {
-        where[column] = filters[key];
+        criteria[column] = filters[key];
       }
     }
     if (filters.dateFrom || filters.dateTo) {
-      where.occurred_at = {
+      criteria.occurred_at = {
         ...(filters.dateFrom && { [Op.gte]: new Date(filters.dateFrom) }),
         ...(filters.dateTo && { [Op.lte]: new Date(filters.dateTo) })
       };
     }
-    return this.model.findAndCountAll({ where, limit, offset, order: [['occurred_at', order]] });
+    return this._paginate(criteria, paginationParams, { sortField: 'occurred_at' });
   }
 }
 

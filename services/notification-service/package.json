@@ -6,12 +6,12 @@
   "main": "src/server.js",
   "imports": {
     "#config/*": "./src/config/*.js",
+    "#constants/*": "./src/constants/*.js",
+    "#infra/*": "./src/infra/*.js",
     "#schemas": "./src/schemas/index.js",
     "#schemas/*": "./src/schemas/*.js",
     "#modules/*": "./src/modules/*.js",
-    "#events/*": "./src/events/*.js",
-    "#providers/*": "./src/providers/*.js",
-    "#clients/*": "./src/clients/*.js"
+    "#events/*": "./src/events/*.js"
   },
   "scripts": {
     "dev": "nodemon src/server.js",
@@ -24,7 +24,10 @@
     "db:seed:undo": "sequelize-cli db:seed:undo:all"
   },
   "nodemonConfig": {
-    "watch": ["src", "../../packages/shared/src"],
+    "watch": [
+      "src",
+      "../../packages/shared/src"
+    ],
     "ext": "js,json"
   },
   "dependencies": {

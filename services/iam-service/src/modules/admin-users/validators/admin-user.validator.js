@@ -2,7 +2,7 @@
 
 const { body, query } = require('express-validator');
 const BaseValidator = require('@plantilla/shared/validators/base.validator');
-const { USER_STATUS } = require('#schemas/models/user.model');
+const { USER_STATUS } = require('#constants/domain-enums');
 
 const STATUSES = Object.values(USER_STATUS);
 

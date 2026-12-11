@@ -6,7 +6,7 @@
 const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
 const NotificationService = require('#modules/notifications/services/notification.service');
 const NotificationTemplates = require('#modules/notifications/templates/notification.templates');
-const { CHANNELS } = require('#schemas/models/notification.model');
+const { CHANNELS } = require('#constants/domain-enums');
 
 const BOTH = [CHANNELS.IN_APP, CHANNELS.EMAIL];
 

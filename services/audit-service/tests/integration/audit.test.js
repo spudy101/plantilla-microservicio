@@ -13,6 +13,18 @@ const sleep = ms => new Promise(r => {
     setTimeout(r, ms);
   });
 
+/** Espera hasta que la condición se cumpla (el bus entrega de forma asíncrona). */
+const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await condition()) {
+      return;
+    }
+    await sleep(everyMs);
+  }
+  throw new Error(`waitFor: la condición no se cumplió en ${timeoutMs}ms`);
+};
+
 const sampleRecord = (overrides = {}) => ({
   action: 'USER_LOGGED_IN',
   actorId: 'u-1',
@@ -37,7 +49,11 @@ describe('audit-service', () => {
     const event = { eventId: 'evt-1', type: EVENT_TYPES.AUDIT_RECORDED, payload: sampleRecord() };
     await adapter.publish(event);
     await adapter.publish(event);
-    await sleep(50);
+    // Esperar a que el primero se persista (el bus es asíncrono) y después comprobar que el
+    // duplicado NO agregó una segunda fila. Un sleep fijo falla cuando el monorepo corre en
+    // paralelo: espera poco para el primero y no prueba nada sobre el segundo.
+    await waitFor(async () => (await db.models.AuditLog.count()) >= 1);
+    await sleep(100);
 
     expect(await db.models.AuditLog.count()).toBe(1);
     await consumer.stop();

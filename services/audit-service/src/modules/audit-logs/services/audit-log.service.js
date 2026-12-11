@@ -10,19 +10,27 @@ const FILTERS = ['actorId', 'action', 'service', 'outcome', 'entityType', 'entit
 const ENTITY = { entityType: 'AuditLog' };
 
 class AuditLogService {
+  /**
+   * @param {Object} [deps]
+   * @param {Object} [deps.auditLogRepository] - append, findById, searchPaginated
+   */
+  constructor(deps = {}) {
+    this.auditLogs = deps.auditLogRepository ?? auditLogRepository;
+  }
+
   /** Persiste un registro venido del bus (idempotente por eventId). */
   record(record, eventId) {
     if (!record?.action) {
       logger.warn('Registro de auditoría sin action descartado', { eventId });
       return Promise.resolve(false);
     }
-    return auditLogRepository.append(record, eventId);
+    return this.auditLogs.append(record, eventId);
   }
 
   async list(query, adminUserId) {
     const paginationParams = PaginationHelper.getPaginationParams(query);
     const filters = PaginationHelper.buildFilters(query, FILTERS);
-    const { rows, count } = await auditLogRepository.findAllPaginated(filters, paginationParams);
+    const { rows, count } = await this.auditLogs.searchPaginated(filters, paginationParams);
 
     // Consultar la auditoría también se audita (quién miró qué).
     logAudit('AUDIT_LOGS_QUERIED', adminUserId, { filters, totalItems: count }, ENTITY);
@@ -31,7 +39,7 @@ class AuditLogService {
   }
 
   async getById(auditId, adminUserId) {
-    const log = await auditLogRepository.findById(auditId);
+    const log = await this.auditLogs.findById(auditId);
     if (!log) {
       throw AppError.notFound('Registro de auditoría no encontrado');
     }
@@ -40,4 +48,4 @@ class AuditLogService {
   }
 }
 
-module.exports = new AuditLogService();
+module.exports = Object.assign(new AuditLogService(), { AuditLogService });

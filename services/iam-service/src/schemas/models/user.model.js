@@ -6,8 +6,7 @@
 // email: cifrado (AES-GCM) para mostrarlo + email_hash (HMAC) para buscar/unicidad.
 
 const { DataTypes } = require('sequelize');
-
-const USER_STATUS = Object.freeze({ ACTIVE: 'ACTIVE', BLOCKED: 'BLOCKED' });
+const { USER_STATUS } = require('#constants/domain-enums');
 
 module.exports = sequelize => {
   const User = sequelize.define(
@@ -39,4 +38,3 @@ module.exports = sequelize => {
   return User;
 };
 
-module.exports.USER_STATUS = USER_STATUS;

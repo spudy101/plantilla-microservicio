@@ -9,7 +9,7 @@ const CorrelationMiddleware = require('../middlewares/correlation.middleware');
 const ErrorMiddleware = require('../middlewares/error.middleware');
 const auditContextMiddleware = require('../middlewares/audit-context.middleware');
 const { httpLogger } = require('../utils/logger.util');
-const redisClient = require('../utils/redis.util');
+const redisClient = require('../infra/redis.util');
 const { HTTP_STATUS } = require('../constants/http');
 
 const BODY_LIMIT = '1mb';

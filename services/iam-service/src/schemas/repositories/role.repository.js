@@ -5,15 +5,15 @@ const { models } = require('#schemas');
 
 class RoleRepository extends BaseRepository {
   constructor() {
-    super(models.Role, { searchFields: ['code', 'name'] });
+    super(models.Role);
   }
 
-  findByCode(code) {
-    return this.findOne({ code, is_active: true });
+  findActiveByCode(code) {
+    return this._findOne({ code, is_active: true });
   }
 
   findAllActive() {
-    return this.findAll({ is_active: true }, { order: [['code', 'ASC']] });
+    return this._findAll({ is_active: true }, { order: [['code', 'ASC']] });
   }
 }
 

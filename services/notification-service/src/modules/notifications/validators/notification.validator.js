@@ -2,7 +2,7 @@
 
 const { body } = require('express-validator');
 const BaseValidator = require('@plantilla/shared/validators/base.validator');
-const { CHANNELS } = require('#schemas/models/notification.model');
+const { CHANNELS } = require('#constants/domain-enums');
 
 const TITLE_MAX = 150;
 const BODY_MAX = 2000;

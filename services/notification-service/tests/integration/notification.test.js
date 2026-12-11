@@ -3,8 +3,8 @@ const request = require('supertest');
 const db = require('../../src/schemas');
 const NotificationApp = require('../../src/app');
 const { registerNotificationEventHandlers } = require('../../src/events');
-const EmailProvider = require('../../src/providers/email.provider');
-const IamClient = require('../../src/clients/iam.client');
+const emailSender = require('../../src/infra/email-sender');
+const userDirectory = require('../../src/infra/user-directory');
 const { EventBus } = require('@plantilla/shared/events/event-bus');
 const MemoryAdapter = require('@plantilla/shared/events/adapters/memory.adapter');
 const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
@@ -15,6 +15,19 @@ const app = new NotificationApp().getApp();
 const sleep = ms => new Promise(r => {
     setTimeout(r, ms);
   });
+
+/** Espera hasta que la condición se cumpla: el bus entrega de forma asíncrona y un sleep fijo
+    se queda corto cuando los paquetes del monorepo corren en paralelo. */
+const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await condition()) {
+      return;
+    }
+    await sleep(everyMs);
+  }
+  throw new Error(`waitFor: la condición no se cumplió en ${timeoutMs}ms`);
+};
 
 describe('notification-service', () => {
   let consumer;
@@ -34,15 +47,15 @@ describe('notification-service', () => {
   });
 
   it('bienvenida: crea la in-app y envía el email sin consultar a iam', async () => {
-    const sendSpy = jest.spyOn(EmailProvider, 'send');
-    const iamSpy = jest.spyOn(IamClient, 'getUserContact');
+    const sendSpy = jest.spyOn(emailSender, 'send');
+    const directorySpy = jest.spyOn(userDirectory, 'findContact');
     const { token, userId } = await tokenFor(ROLES.CLIENT);
 
     await publisher.publish(EVENT_TYPES.USER_REGISTERED, { userId, email: 'ana@example.com', firstName: 'Ana', lastName: 'P' });
-    await sleep(100);
+    await waitFor(() => sendSpy.mock.calls.length > 0);
 
-    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@example.com' }));
-    expect(iamSpy).not.toHaveBeenCalled();
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@example.com' }), expect.anything());
+    expect(directorySpy).not.toHaveBeenCalled();
 
     const inbox = await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${token}`);
     expect(inbox.status).toBe(200);
@@ -50,16 +63,16 @@ describe('notification-service', () => {
     expect(inbox.body.data[0]).toMatchObject({ category: 'WELCOME', isRead: false });
   });
 
-  it('alerta de reuse: resuelve el email vía iam-service', async () => {
-    jest.spyOn(IamClient, 'getUserContact').mockResolvedValue({ email: 'ana@example.com' });
-    const sendSpy = jest.spyOn(EmailProvider, 'send');
+  it('alerta de reuse: resuelve el email con el directorio de usuarios', async () => {
+    jest.spyOn(userDirectory, 'findContact').mockResolvedValue({ email: 'ana@example.com' });
+    const sendSpy = jest.spyOn(emailSender, 'send');
     const userId = crypto.randomUUID();
 
     await publisher.publish(EVENT_TYPES.SESSION_REVOKED, { userId, sessionId: crypto.randomUUID(), reason: 'REFRESH_TOKEN_REUSE' });
-    await sleep(100);
+    await waitFor(() => sendSpy.mock.calls.length > 0);
 
-    expect(IamClient.getUserContact).toHaveBeenCalledWith(userId);
-    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@example.com' }));
+    expect(userDirectory.findContact).toHaveBeenCalledWith(userId);
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@example.com' }), expect.anything());
   });
 
   it('ignora revocaciones normales (logout)', async () => {
