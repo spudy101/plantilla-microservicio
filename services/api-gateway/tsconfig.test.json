@@ -1,0 +1,14 @@
+{
+  // Typecheck de lo que no entra al build: los tests (Jest solo transpila con ts-jest).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "jest"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts", "../../packages/shared/src/types/*.d.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

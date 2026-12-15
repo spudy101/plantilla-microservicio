@@ -43,8 +43,11 @@ declare global {
       user?: AuthUser;
       /** auth.middleware.internalOnly: qué servicio hizo la llamada interna. */
       sourceService?: string;
-      /** api-gateway: la entrada de la tabla de rutas que atendió la request. */
-      gatewayRoute?: string;
+      /**
+       * api-gateway: la entrada de la tabla de rutas que atendió la request. La forma se repite
+       * acá (y no se importa) porque shared no puede depender de un servicio.
+       */
+      gatewayRoute?: { service: string; prefix: string; isPublic: boolean } | null;
     }
 
     /**

@@ -29,6 +29,8 @@
 
     // composite + declaration: los servicios typechequean contra el .d.ts de shared, y `tsc -b`
     // respeta el orden de build del monorepo solo.
+    // Cada paquete declara su tsBuildInfoFile junto a su outDir (un path relativo acá se resolvería
+    // contra la raíz del repo, no contra el paquete).
     "composite": true,
     "declaration": true,
     "declarationMap": true,

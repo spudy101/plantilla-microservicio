@@ -4,7 +4,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // Dentro de outDir: si no, borrar dist/ deja el .tsbuildinfo diciendo que está todo al día y
+    // `tsc -b` no vuelve a emitir — queda un dist a medias, sin los .d.ts.
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts"]

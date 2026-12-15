@@ -1,14 +1,22 @@
-const request = require('supertest');
-const GatewayApp = require('../../src/app');
-const { resolveRoute } = require('../../src/routing/route-table');
-const { ROLES } = require('@plantilla/shared/constants/rbac');
-const { tokenFor } = require('../helpers/token.helper');
+import type { Request, RequestHandler, Response } from 'express';
+import request from 'supertest';
+import GatewayApp from '../../src/app';
+import { resolveRoute, type ServiceName } from '../../src/routing/route-table';
+import { ROLES } from '@plantilla/shared/constants/rbac';
+import { tokenFor } from '../helpers/token.helper';
 
 // Proxies falsos: responden qué servicio habría recibido el request.
-const fakeProxy = service => (req, res) =>
-  res.json({ service, path: req.originalUrl, userId: req.user?.userId ?? null, correlationId: req.correlationId });
+const fakeProxy =
+  (service: string): RequestHandler =>
+  (req: Request, res: Response) =>
+    res.json({ service, path: req.originalUrl, userId: req.user?.userId ?? null, correlationId: req.correlationId });
 
-const proxies = { iam: fakeProxy('iam'), person: fakeProxy('person'), notification: fakeProxy('notification'), audit: fakeProxy('audit') };
+const proxies: Record<ServiceName, RequestHandler> = {
+  iam: fakeProxy('iam'),
+  person: fakeProxy('person'),
+  notification: fakeProxy('notification'),
+  audit: fakeProxy('audit')
+};
 const app = new GatewayApp({ proxies }).getApp();
 
 describe('route-table', () => {
