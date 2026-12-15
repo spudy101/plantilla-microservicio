@@ -1,0 +1,11 @@
+{
+  // Build de packages/shared → dist/ (CommonJS + .d.ts). Los servicios lo consumen por los
+  // `exports` del package.json: `types` apunta a dist/*.d.ts y `development` a las fuentes.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts"]
+}

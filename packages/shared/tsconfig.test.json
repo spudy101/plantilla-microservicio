@@ -1,0 +1,15 @@
+{
+  // Typecheck de todo lo que no entra al build: los tests (Jest solo transpila con ts-jest).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // `tests/` queda fuera del rootDir del build (src/): como acá no se emite, el rootDir es la raíz.
+    "rootDir": ".",
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "jest"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

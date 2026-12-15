@@ -1,9 +1,9 @@
 /** @type {import('jest').Config} */
+const preset = require('../../jest.preset');
+
 module.exports = {
-  testEnvironment: 'node',
-  testMatch: ['<rootDir>/tests/**/*.test.js'],
-  setupFiles: ['<rootDir>/tests/jest.setup.env.js'],
-  clearMocks: true,
-  collectCoverageFrom: ['src/**/*.js', '!src/index.js'],
-  coverageDirectory: 'coverage'
+  ...preset,
+  testMatch: ['<rootDir>/tests/**/*.test.ts'],
+  setupFiles: ['<rootDir>/tests/jest.setup.env.ts'],
+  collectCoverageFrom: ['src/**/*.ts', '!src/index.ts', '!src/types/**']
 };

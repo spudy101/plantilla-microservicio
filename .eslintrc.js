@@ -142,10 +142,14 @@ module.exports = {
         '@typescript-eslint/no-shadow': ['error', { allow: ['error', 'resolve', 'reject', 'next'] }],
         // require() queda solo para cargas diferidas (cortar un ciclo de imports)
         '@typescript-eslint/no-require-imports': 'off',
-        // Imports/exports nativos: `export =` e `import x = require()` no se usan
+        // `import x = require()` no se usa nunca: para una carga diferida va `require()` a secas.
+        //
+        // `export =` SÍ se permite mientras dura la migración: es el puente CommonJS. Un
+        // `export default` compila a `exports.default`, y los paquetes que todavía están en
+        // JavaScript hacen `require(...)` esperando el valor directo. Se prohíbe (y los módulos
+        // pasan a `export default`) al terminar de migrar los servicios. Ver docs/typescript.md.
         'no-restricted-syntax': [
           'error',
-          { selector: 'TSExportAssignment', message: 'Usar `export default` / `export` (ver docs/typescript.md).' },
           { selector: 'TSImportEqualsDeclaration', message: "Usar `import x from 'm'` (ver docs/typescript.md)." }
         ],
         // Un `namespace` fusionado con la clase es como se declaran los tipos asociados (XService.Deps)
