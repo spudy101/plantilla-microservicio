@@ -1,0 +1,20 @@
+{
+  // Typecheck de lo que no entra al build: tests, migraciones y scripts (corren con ts-jest o tsx).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "jest"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "migrations/**/*.ts",
+    "../../packages/shared/src/types/*.d.ts"
+  ],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

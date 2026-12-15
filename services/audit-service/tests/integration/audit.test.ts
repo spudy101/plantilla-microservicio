@@ -1,20 +1,26 @@
-const request = require('supertest');
-const db = require('../../src/schemas');
-const AuditApp = require('../../src/app');
-const { registerAuditEventHandlers } = require('../../src/events');
-const { EventBus } = require('@plantilla/shared/events/event-bus');
-const MemoryAdapter = require('@plantilla/shared/events/adapters/memory.adapter');
-const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
-const { ROLES } = require('@plantilla/shared/constants/rbac');
-const { tokenFor } = require('../helpers/token.helper');
+import request from 'supertest';
+import db from '../../src/schemas';
+import AuditApp from '../../src/app';
+import AuditLogService from '../../src/modules/audit-logs/services/audit-log.service';
+import { registerAuditEventHandlers } from '../../src/events';
+import { EventBus } from '@plantilla/shared/events/event-bus';
+import MemoryAdapter from '@plantilla/shared/events/adapters/memory.adapter';
+import type { EventEnvelope } from '@plantilla/shared/events/event-envelope';
+import { EVENT_TYPES } from '@plantilla/shared/constants/events';
+import { ROLES } from '@plantilla/shared/constants/rbac';
+import { tokenFor } from '../helpers/token.helper';
 
 const app = new AuditApp().getApp();
-const sleep = ms => new Promise(r => {
+const sleep = (ms: number): Promise<void> =>
+  new Promise(r => {
     setTimeout(r, ms);
   });
 
 /** Espera hasta que la condición se cumpla (el bus entrega de forma asíncrona). */
-const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
+const waitFor = async (
+  condition: () => Promise<boolean>,
+  { timeoutMs = 5000, everyMs = 20 }: { timeoutMs?: number; everyMs?: number } = {}
+): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await condition()) {
@@ -25,7 +31,7 @@ const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
   throw new Error(`waitFor: la condición no se cumplió en ${timeoutMs}ms`);
 };
 
-const sampleRecord = (overrides = {}) => ({
+const sampleRecord = (overrides: Record<string, unknown> = {}) => ({
   action: 'USER_LOGGED_IN',
   actorId: 'u-1',
   service: 'iam-service',
@@ -46,7 +52,7 @@ describe('audit-service', () => {
     registerAuditEventHandlers(consumer);
     await consumer.start();
 
-    const event = { eventId: 'evt-1', type: EVENT_TYPES.AUDIT_RECORDED, payload: sampleRecord() };
+    const event = { eventId: 'evt-1', type: EVENT_TYPES.AUDIT_RECORDED, payload: sampleRecord() } as unknown as EventEnvelope;
     await adapter.publish(event);
     await adapter.publish(event);
     // Esperar a que el primero se persista (el bus es asíncrono) y después comprobar que el
@@ -60,7 +66,6 @@ describe('audit-service', () => {
   });
 
   it('un admin filtra por correlationId; un cliente recibe 403', async () => {
-    const AuditLogService = require('../../src/modules/audit-logs/services/audit-log.service');
     await AuditLogService.record(sampleRecord({ correlationId: 'req-A' }), 'e-a');
     await AuditLogService.record(sampleRecord({ correlationId: 'req-B' }), 'e-b');
 

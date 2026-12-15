@@ -1,5 +1,5 @@
-// Entorno de test: SQLite en memoria, bus en memoria, sin Redis y claves RSA efímeras.
-const { generateKeyPairSync } = require('node:crypto');
+// Entorno de test: bus en memoria, sin Redis y claves RSA efímeras.
+import { generateKeyPairSync } from 'node:crypto';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,

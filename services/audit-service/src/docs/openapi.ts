@@ -1,9 +1,9 @@
-// services/audit-service/src/docs/openapi.js — publicado en GET /docs
+// services/audit-service/src/docs/openapi.ts — publicado en GET /docs
 
-const bearer = [{ bearerAuth: [] }];
-const text = name => ({ name, in: 'query', schema: { type: 'string' } });
+const bearer = [{ bearerAuth: [] as string[] }];
+const text = (name: string) => ({ name, in: 'query', schema: { type: 'string' } });
 
-module.exports = {
+const openApiSpec = {
   openapi: '3.0.3',
   info: { title: 'audit-service', version: '1.0.0', description: 'Consulta del rastro de auditoría centralizado (audit:read)' },
   servers: [{ url: '/' }],
@@ -42,3 +42,5 @@ module.exports = {
     }
   }
 };
+
+export = openApiSpec;

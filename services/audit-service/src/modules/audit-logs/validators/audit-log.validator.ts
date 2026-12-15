@@ -1,25 +1,25 @@
-// services/audit-service/src/modules/audit-logs/validators/audit-log.validator.js
+// services/audit-service/src/modules/audit-logs/validators/audit-log.validator.ts
 
-const { query } = require('express-validator');
-const BaseValidator = require('@plantilla/shared/validators/base.validator');
+import { query, type ValidationChain } from 'express-validator';
+import BaseValidator from '@plantilla/shared/validators/base.validator';
 
 const SHORT_TEXT_MAX = 128;
 
-const optionalText = field =>
+const optionalText = (field: string): ValidationChain =>
   query(field)
     .optional()
     .trim()
     .isLength({ max: SHORT_TEXT_MAX })
     .withMessage({ message: `${field} inválido`, hint: `Máximo ${SHORT_TEXT_MAX} caracteres` });
 
-const optionalDate = field =>
+const optionalDate = (field: string): ValidationChain =>
   query(field)
     .optional()
     .isISO8601()
     .withMessage({ message: `${field} debe ser una fecha ISO 8601`, hint: 'Ejemplo: 2026-01-31T00:00:00Z' });
 
 class AuditLogValidator {
-  static listQuery() {
+  static listQuery(): ValidationChain[] {
     return [
       ...BaseValidator.pagination(),
       optionalText('actorId'),
@@ -37,9 +37,9 @@ class AuditLogValidator {
     ];
   }
 
-  static getById() {
+  static getById(): ValidationChain[] {
     return [...BaseValidator.uuidParam('auditId', 'El registro de auditoría')];
   }
 }
 
-module.exports = AuditLogValidator;
+export = AuditLogValidator;
