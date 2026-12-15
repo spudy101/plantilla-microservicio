@@ -7,16 +7,16 @@ inversión de dependencias) está en [`solid.md`](solid.md).
 
 | Capa | Ubicación | Responsabilidad | No hace |
 | --- | --- | --- | --- |
-| Route | `modules/<d>/routes/*.routes.js` | Cadena de middlewares: Auth → RBAC → RateLimit → Validator → `AuditAction.declare` → Controller | Lógica |
-| Controller | `modules/<d>/controllers/*.controller.js` | `req` → service → `ApiResponse`. `asyncHandler` siempre. | Reglas, consultas, importar repositorios |
-| Service | `modules/<d>/services/*.service.js` | Toda la lógica. Lanza `AppError`. Llama `logAudit` y publica eventos. | Conocer HTTP (`req`/`res`), Sequelize, SDKs de proveedores, nombres de columna |
-| Policy | `modules/<d>/policies/*.policy.js` | Una regla de negocio aislada, en **funciones puras** (decide, no actúa) | Tocar la base, auditar, lanzar errores |
-| Repository | `schemas/repositories/*.repository.js` | Único lugar con Sequelize: `where`, `include`, paginación, formato at-rest de la PII. Extiende `BaseRepository` y expone **solo lo que su tabla admite**, con nombre de negocio. | Reglas de negocio |
-| Infra (puerto) | `src/infra/*.js` | El puerto que usa el negocio + sus adaptadores. Único lugar con el SDK de un proveedor. | Decidir qué se manda o a quién |
-| Model | `schemas/models/*.model.js` | Tabla, tipos, asociaciones (solo dentro del servicio). | Declarar enums de dominio (van en `constants/domain-enums.js`) |
-| DTO | `modules/<d>/dtos/*.dto.js` | camelCase, PII descifrada/enmascarada. Nunca spread de instancias. | Consultar la base |
-| Validator | `modules/<d>/validators/*.validator.js` | Cadenas `express-validator` con `{ message, hint }`. | Consultar la base |
-| Event handlers | `events/index.js` | Delgados: validan lo mínimo y delegan en el service. | Consultar la base |
+| Route | `modules/<d>/routes/*.routes.ts` | Cadena de middlewares: Auth → RBAC → RateLimit → Validator → `AuditAction.declare` → Controller | Lógica |
+| Controller | `modules/<d>/controllers/*.controller.ts` | `req` → service → `ApiResponse`. `asyncHandler` siempre. | Reglas, consultas, importar repositorios |
+| Service | `modules/<d>/services/*.service.ts` | Toda la lógica. Lanza `AppError`. Llama `logAudit` y publica eventos. | Conocer HTTP (`req`/`res`), Sequelize, SDKs de proveedores, nombres de columna |
+| Policy | `modules/<d>/policies/*.policy.ts` | Una regla de negocio aislada, en **funciones puras** (decide, no actúa) | Tocar la base, auditar, lanzar errores |
+| Repository | `schemas/repositories/*.repository.ts` | Único lugar con Sequelize: `where`, `include`, paginación, formato at-rest de la PII. Extiende `BaseRepository` y expone **solo lo que su tabla admite**, con nombre de negocio. | Reglas de negocio |
+| Infra (puerto) | `src/infra/*.ts` | El puerto que usa el negocio + sus adaptadores. Único lugar con el SDK de un proveedor. | Decidir qué se manda o a quién |
+| Model | `schemas/models/*.model.ts` | Tabla, tipos, asociaciones (solo dentro del servicio). | Declarar enums de dominio (van en `constants/domain-enums.ts`) |
+| DTO | `modules/<d>/dtos/*.dto.ts` | camelCase, PII descifrada/enmascarada. Nunca spread de instancias. | Consultar la base |
+| Validator | `modules/<d>/validators/*.validator.ts` | Cadenas `express-validator` con `{ message, hint }`. | Consultar la base |
+| Event handlers | `events/index.ts` | Delgados: validan lo mínimo y delegan en el service. | Consultar la base |
 
 **La dirección de las dependencias** (lo que verifica `pnpm run test:arch`):
 
@@ -133,7 +133,7 @@ Cuando entra un proveedor externo nuevo (SMS, storage, pagos, push), va en el `s
 servicio dueño, **un archivo por puerto**, con el contrato y sus adaptadores juntos:
 
 ```js
-// src/infra/sms-sender.js
+// src/infra/sms-sender.ts
 const { callProvider, AWS_CLIENT_OPTIONS } = require('@plantilla/shared/infra/provider-call.util');
 const config = require('#config/index');
 
@@ -177,9 +177,9 @@ Y en el service: `this.smsSender = deps.smsSender ?? smsSender;`. Nada más.
 
 ## Nombres
 
-- Archivos **kebab-case + sufijo de capa**: `admin-user.service.js`, `user-session.model.js`,
-  `login-lockout.policy.js`. Los archivos de `src/infra/` llevan el nombre de **la capacidad**
-  (`email-sender.js`, `password-hasher.js`), no del proveedor: el proveedor es el adaptador de adentro.
+- Archivos **kebab-case + sufijo de capa**: `admin-user.service.ts`, `user-session.model.ts`,
+  `login-lockout.policy.ts`. Los archivos de `src/infra/` llevan el nombre de **la capacidad**
+  (`email-sender.ts`, `password-hasher.ts`), no del proveedor: el proveedor es el adaptador de adentro.
 - Variables/funciones camelCase, clases PascalCase, constantes UPPER_SNAKE.
 - Columnas snake_case; JSON de la API camelCase. **La traducción vive en el repositorio.**
 - Eventos: `<servicio>.<entidad>.<verbo-en-pasado>`.
@@ -196,10 +196,10 @@ const emailSender = require('#infra/email-sender');
 const { USER_STATUS } = require('#constants/domain-enums');
 ```
 
-Los estados y catálogos del dominio salen de `#constants/domain-enums`, **nunca de un `*.model.js`**:
+Los estados y catálogos del dominio salen de `#constants/domain-enums`, **nunca de un `*.model.ts`**:
 importar el model para leer un enum obliga a la lógica de negocio a cargar el ORM.
 
-`require('./config')` (o `#config/index`) es **siempre el primer require** de `app.js`/`server.js`:
+`require('./config')` (o `#config/index`) es **siempre el primer require** de `app.ts`/`server.ts`:
 carga el `.env` del servicio antes de que `@plantilla/shared` lea `process.env`.
 `process.env` solo se lee en `config/` (regla `no-process-env`).
 
@@ -218,8 +218,8 @@ carga el `.env` del servicio antes de que `@plantilla/shared` lea `process.env`.
 4. DTO
 5. Controller
 6. Route (con `AuditAction.declare`)
-7. Si es un prefijo público nuevo: agregarlo en `services/api-gateway/src/routing/route-table.js`
-8. `docs/openapi.js`
+7. Si es un prefijo público nuevo: agregarlo en `services/api-gateway/src/routing/route-table.ts`
+8. `docs/openapi.ts`
 9. Test unitario del service con dobles + test de integración
 
 Antes de cerrar el cambio: `pnpm run test:arch` y la checklist de
@@ -228,16 +228,16 @@ Antes de cerrar el cambio: `pnpm run test:arch` y la checklist de
 ## Agregar un servicio nuevo
 
 1. Copiar `services/person-service` a `services/<nuevo>-service` y renombrar (package `name`,
-   `SERVICE_NAME`, puerto, esquema en `config/database.js`, `schemas/index.js`, `scripts/ensure-schema.js`
+   `SERVICE_NAME`, puerto, esquema en `config/database.ts`, `schemas/index.ts`, `scripts/ensure-schema.ts`
    y migraciones). El `package.json` ya trae los subpath imports (`#constants/*`, `#infra/*`, …).
 2. Definir modelos/migraciones en su esquema. Nada de FK a otros esquemas.
-3. Eventos: agregar los tipos que publica en `packages/shared/src/constants/events.js` y documentarlos
+3. Eventos: agregar los tipos que publica en `packages/shared/src/constants/events.ts` y documentarlos
    en `docs/events.md`.
-4. Si usa RBAC: agregar el módulo en `packages/shared/src/constants/rbac.js`.
-5. Exponerlo: URL en `services/api-gateway/src/config/index.js` + prefijos en `route-table.js`.
+4. Si usa RBAC: agregar el módulo en `packages/shared/src/constants/rbac.ts`.
+5. Exponerlo: URL en `services/api-gateway/src/config/index.ts` + prefijos en `route-table.ts`.
 6. Sumarlo a `docker-compose.yml`, al script `dev` (automático con el filtro `./services/**`) y a la
    matriz de build de `.github/workflows/ci.yml`.
-7. `.env.example` propio; si guarda PII, agregarlo a `perService` en `scripts/generate-keys.util.js`.
+7. `.env.example` propio; si guarda PII, agregarlo a `perService` en `scripts/generate-keys.util.ts`.
 
 ## Tests
 
@@ -247,9 +247,9 @@ Antes de cerrar el cambio: `pnpm run test:arch` y la checklist de
 - **Guardas de arquitectura** (`tests/guards/` en la raíz): `pnpm run test:arch`, análisis estático
   de las fronteras. Corren primero en `pnpm test`.
 - **Integración** con `supertest` sobre `new XApp().getApp()`; tokens de prueba con
-  `tests/helpers/token.helper.js`.
-- Cada paquete: `tests/jest.setup.env.js` (SQLite en memoria, `EVENT_BUS_DRIVER=memory`,
+  `tests/helpers/token.helper.ts`.
+- Cada paquete: `tests/jest.setup.env.ts` (SQLite en memoria, `EVENT_BUS_DRIVER=memory`,
   `REDIS_ENABLED=false`, claves RSA efímeras).
 - Eventos: `new EventBus({ adapter: new MemoryAdapter() })` + `registerXEventHandlers(bus)`.
 - **Contrato de un puerto**: un test por puerto que recorre todos sus adaptadores y comprueba que
-  cumplen lo prometido (ver `notification-service/tests/unit/email-sender.test.js`).
+  cumplen lo prometido (ver `notification-service/tests/unit/email-sender.test.ts`).

@@ -23,6 +23,10 @@ COPY packages ./packages
 COPY services ./services
 
 RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+# tsc → dist/ en todos los paquetes, en orden topológico. El servicio arranca desde dist/ y
+# resuelve @plantilla/shared por la condición `default` de su exports (dist, no las fuentes).
+RUN pnpm -r build
+
 RUN pnpm --filter "@plantilla/${SERVICE}" deploy --prod --legacy /out
 
 # ── STAGE 2: runner ──────────────────────────────────────────

@@ -1,10 +1,20 @@
+# El build de la imagen compila dentro del contenedor: lo del host no entra.
+node_modules
 **/node_modules
+dist
+**/dist
+*.tsbuildinfo
+coverage
 **/coverage
-**/.env
-**/.env.*
-!**/.env.example
+
 .git
 .github
 docs
-*.md
+
+# Secretos locales (en el contenedor llegan como variables de entorno del task)
+.env
+**/.env
 keys
+*.pem
+*.log
+logs

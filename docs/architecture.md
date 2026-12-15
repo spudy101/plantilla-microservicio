@@ -17,7 +17,7 @@ Los límites salen de los dominios que `plantilla-base` ya tenía como módulos 
 
 - **Una instancia de PostgreSQL, un esquema por servicio** (`iam`, `person`, `notification`, `audit`).
   Barato y simple de operar; para separar a una base por servicio solo cambian `DB_HOST`/`DB_NAME`.
-- Cada servicio crea su esquema (`scripts/ensure-schema.js`) y guarda el tracking de migraciones
+- Cada servicio crea su esquema (`scripts/ensure-schema.ts`) y guarda el tracking de migraciones
   (`SequelizeMeta` / `SequelizeData`) **dentro** de su esquema.
 - **Prohibido** leer o escribir tablas de otro servicio. Las referencias entre servicios (`user_id` en
   `person.persons`) son lógicas: sin foreign key, la consistencia la dan los eventos.
@@ -60,7 +60,7 @@ routes → controllers → services ──→ repositories → models → Sequel
 
 Cambiar un proveedor es escribir otro adaptador del mismo puerto: ningún service y ningún test de
 negocio cambia. Toda llamada a un SDK pasa por `callProvider`
-(`packages/shared/src/infra/provider-call.util.js`): timeout, reintentos acotados y una línea de log.
+(`packages/shared/src/infra/provider-call.util.ts`): timeout, reintentos acotados y una línea de log.
 
 Las fronteras se verifican con `pnpm run test:arch` (análisis estático del código fuente).
 Detalle y antes/después de cada principio: [`solid.md`](solid.md).

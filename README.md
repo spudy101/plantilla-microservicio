@@ -1,4 +1,4 @@
-# Plantilla Microservicio — Node.js (monorepo pnpm)
+# Plantilla Microservicio — Node.js + TypeScript (monorepo pnpm)
 
 > Plantilla base para arrancar sistemas en **microservicios** con el núcleo transversal ya resuelto:
 > **API Gateway, identidad propia (JWT RS256 + sesiones con refresh rotativo), RBAC, eventos
@@ -9,6 +9,7 @@
 > independientes que se comunican por eventos.
 
 [![Node.js](https://img.shields.io/badge/Node.js-v24+-green.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](https://www.typescriptlang.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-workspaces-orange.svg)](https://pnpm.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-v16-blue.svg)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-Streams-red.svg)](https://redis.io/)
@@ -97,9 +98,9 @@ Cada servicio publica su OpenAPI en `GET /docs` (p.ej. `http://localhost:4001/do
 │   └── shared/                     # @plantilla/shared — infraestructura transversal
 │       └── src/
 │           ├── base/               # BaseApp (pipeline Express + /health + /docs), BaseServer (arranque/apagado)
-│           ├── config/             # env.js (fail-fast), database.config.js
+│           ├── config/             # env.ts (fail-fast), database.config.ts
 │           ├── constants/          # http, rbac (matriz), events (catálogo de eventos)
-│           ├── database/           # createDatabase (carga *.model.js), ensure-schema
+│           ├── database/           # createDatabase (carga *.model.ts), ensure-schema
 │           ├── events/             # EventBus + adapters (memory | redis-streams | sns-sqs), idempotencia
 │           ├── http/               # ServiceClient (llamadas internas con correlationId + API key + retries)
 │           ├── infra/              # callProvider (timeout/reintentos/log de todo SDK externo), cliente Redis
@@ -112,21 +113,21 @@ Cada servicio publica su OpenAPI en `GET /docs` (p.ej. `http://localhost:4001/do
 │   ├── api-gateway/
 │   └── <x>-service/
 │       ├── src/
-│       │   ├── config/             # index.js (carga .env — SIEMPRE el primer require), database.js (sequelize-cli)
-│       │   ├── constants/          # domain-enums.js: estados y catálogos del dominio (única puerta)
+│       │   ├── config/             # index.ts (carga .env — SIEMPRE el primer import), database.ts (sequelize-cli)
+│       │   ├── constants/          # domain-enums.ts: estados y catálogos del dominio (única puerta)
 │       │   ├── infra/              # PUERTOS + adaptadores: email-sender, user-directory, password-hasher
-│       │   ├── schemas/            # CAPA DE DATOS: models/ + repositories/ + index.js (conexión)
+│       │   ├── schemas/            # CAPA DE DATOS: models/ + repositories/ + index.ts (conexión)
 │       │   ├── modules/<dominio>/  # controllers/ services/ routes/ dtos/ validators/ policies/
-│       │   ├── events/index.js     # handlers de eventos que consume
-│       │   ├── docs/openapi.js
-│       │   ├── app.js              # extiende BaseApp: monta rutas
-│       │   └── server.js           # BaseServer: Redis → BD → bus → workers → HTTP
-│       ├── migrations/ · seeders/ · scripts/ensure-schema.js
+│       │   ├── events/index.ts     # handlers de eventos que consume
+│       │   ├── docs/openapi.ts
+│       │   ├── app.ts              # extiende BaseApp: monta rutas
+│       │   └── server.ts           # BaseServer: Redis → BD → bus → workers → HTTP
+│       ├── migrations/ · seeders/ · scripts/ensure-schema.ts
 │       ├── tests/                  # jest: SQLite en memoria + bus en memoria + claves efímeras
 │       └── .env.example
 ├── docker/                         # service.Dockerfile (uno para todos) + entrypoint.sh
 ├── docker-compose.yml              # Postgres + Redis + 5 servicios
-├── scripts/generate-keys.util.js   # genera claves y crea services/*/.env
+├── scripts/generate-keys.util.ts   # genera claves y crea services/*/.env
 ├── tests/guards/                   # guardas de arquitectura del monorepo (pnpm run test:arch)
 └── docs/
 ```
@@ -228,13 +229,14 @@ Detalle completo, con el antes/después de cada principio: [`docs/solid.md`](doc
 ## 🧪 Testing y calidad
 
 ```bash
+pnpm typecheck   # compila el monorepo y revisa los tipos en modo estricto
 pnpm test        # guardas de arquitectura + todos los paquetes (sin Postgres/Redis: SQLite + bus en memoria)
 pnpm run test:arch  # solo las guardas SOLID / de capas (análisis estático, <2 s)
 pnpm lint        # mismas reglas que plantilla-base (kebab-case, require-await, no-process-env…)
 pnpm format
 ```
 
-CI (`.github/workflows/ci.yml`): lint + tests y build de la imagen Docker de cada servicio.
+CI (`.github/workflows/ci.yml`): lint, typecheck, guardas, tests y build de la imagen Docker de cada servicio.
 
 ---
 

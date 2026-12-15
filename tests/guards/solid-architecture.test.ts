@@ -9,9 +9,10 @@
 // la consulta al repositorio, el enum a constants/, la llamada al SDK a un infra/.
 // Relajar la guarda es el último recurso y se discute aparte.
 //
-// MIGRACIÓN A TYPESCRIPT: mientras dura, el monorepo tiene paquetes en `.js` y paquetes en `.ts`
-// (ver docs/typescript.md). Las guardas analizan las DOS extensiones y reconocen las dos sintaxis
-// de import y de export. Al terminar la migración se quitan las alternativas `.js`.
+// Todo `src/` es TypeScript (ver docs/typescript.md) y hay una guarda que lo verifica. El `walk`
+// sigue aceptando `.js` A PROPÓSITO: si alguien agrega uno, se analiza igual y además la guarda de
+// "no queda JavaScript en src/" lo señala con nombre y apellido, en vez de ignorarlo en silencio.
+// Por lo mismo, las regex siguen reconociendo las dos sintaxis de import y de export.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -88,6 +89,14 @@ const list = (files: string[]): string[] => files.map(rel).sort();
 describe('guardas — fronteras del monorepo', () => {
   it('hay código para analizar (si esto falla, el walk está mal)', () => {
     expect(sourceFiles.length).toBeGreaterThan(40);
+  });
+
+  it('no queda JavaScript en src/: toda la app es TypeScript', () => {
+    // Las excepciones vivas están FUERA de src/: los config de herramientas (jest.config.js,
+    // jest.preset.js, .eslintrc.js, que Node carga directo) y migrations/seeders de sequelize-cli,
+    // que se van con la migración a Prisma.
+    const offenders = sourceFiles.filter(file => file.endsWith('.js'));
+    expect(list(offenders)).toEqual([]);
   });
 
   it('packages/shared no importa nada de services/ (es infraestructura sin negocio)', () => {
@@ -210,6 +219,40 @@ describe('guardas SOLID — L e I (sustitución y contratos mínimos)', () => {
     const PUBLIC_MEMBER = /^ {2}(?!(?:protected|private)\b)(?:(?:public|static|async|override|readonly|get|set)\s+)*([a-zA-Z]\w*)\s*\(/gm;
     const publicMethods = [...read(baseRepository as string).matchAll(PUBLIC_MEMBER)].map(match => match[1] as string);
     expect(publicMethods.filter(name => name !== 'constructor')).toEqual([]);
+  });
+
+  it('los services tipan cada repositorio con el contrato mínimo que usan, no con la implementación', () => {
+    // `users: typeof userRepository` ata el service a la forma COMPLETA del repositorio: si este
+    // cambia una firma que el service ni usa, el service rompe igual. El contrato mínimo es
+    // `Pick<typeof userRepository, 'findById' | …>` — solo los métodos que llama.
+    //
+    // Es la guarda que reemplaza al JSDoc de `deps`: en JavaScript el contrato mínimo solo se podía
+    // documentar (ver docs/solid.md §I); acá lo verifica tsc.
+    const offenders: string[] = [];
+
+    for (const file of sourceFiles.filter(isService)) {
+      const source = read(file);
+
+      // Identificadores importados de un *.repository (default o con nombre).
+      const repoIds = new Set<string>();
+      for (const [, names] of source.matchAll(/^import\s+(?!type\s)(.+?)\s+from\s+['"][^'"]*\.repository['"]/gm)) {
+        for (const part of (names ?? '').replace(/[{}]/g, '').split(',')) {
+          const id = part.split(/\s+as\s+/).pop()?.trim();
+          if (id) {
+            repoIds.add(id);
+          }
+        }
+      }
+
+      for (const id of repoIds) {
+        // Cualquier campo anotado `: typeof <repositorio>` (sea cual sea el nombre del campo).
+        if (new RegExp(`:\\s*typeof\\s+${id}\\s*[;,)]`).test(source)) {
+          offenders.push(`${rel(file)} (${id})`);
+        }
+      }
+    }
+
+    expect(offenders.sort()).toEqual([]);
   });
 
   it('los repositorios no lanzan "no soportado" (si un hijo no puede cumplir, la jerarquía está mal)', () => {

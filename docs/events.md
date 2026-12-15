@@ -9,7 +9,7 @@ const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
 // Publicar — SIEMPRE después de confirmar el cambio en BD
 await EventBus.get().publishSafe(EVENT_TYPES.USER_REGISTERED, { userId, email, firstName, lastName });
 
-// Consumir — services/<x>/src/events/index.js (lo registra BaseServer)
+// Consumir — services/<x>/src/events/index.ts (lo registra BaseServer)
 bus.subscribe(EVENT_TYPES.USER_REGISTERED, async (payload, event) => {
   await PersonService.createFromRegistration(payload);
 });

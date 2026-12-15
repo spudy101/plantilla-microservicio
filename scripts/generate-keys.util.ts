@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/generate-keys.util.js
+// scripts/generate-keys.util.ts
 //
 // Genera TODOS los secretos locales y crea services/*/.env a partir de cada
 // .env.example (no pisa un .env existente salvo con --force):
@@ -12,9 +12,9 @@
 //   pnpm keys:generate            # crea los .env que falten
 //   pnpm keys:generate --force    # regenera todos (invalida sesiones y datos cifrados)
 
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 
 const ROOT = path.resolve(__dirname, '..');
 const SERVICES_DIR = path.join(ROOT, 'services');
@@ -26,16 +26,16 @@ const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
   publicKeyEncoding: { type: 'spki', format: 'pem' }
 });
 
-const hex = bytes => crypto.randomBytes(bytes).toString('hex');
-const pemForEnv = pem => `"${pem.trim().replaceAll('\n', String.raw`\n`)}"`;
-const strongPassword = () => `${crypto.randomBytes(12).toString('base64url')}#A1a`;
+const hex = (bytes: number): string => crypto.randomBytes(bytes).toString('hex');
+const pemForEnv = (pem: string): string => `"${pem.trim().replaceAll('\n', String.raw`\n`)}"`;
+const strongPassword = (): string => `${crypto.randomBytes(12).toString('base64url')}#A1a`;
 
 const shared = {
   JWT_PUBLIC_KEY: pemForEnv(publicKey),
   INTERNAL_API_KEY: hex(32)
 };
 
-const perService = {
+const perService: Record<string, Record<string, string>> = {
   'iam-service': {
     JWT_PRIVATE_KEY: pemForEnv(privateKey),
     AES_KEY: hex(32),
@@ -45,7 +45,7 @@ const perService = {
   'person-service': { AES_KEY: hex(32), HASH_PEPPER: hex(32) }
 };
 
-const fillEnv = (template, values) =>
+const fillEnv = (template: string, values: Record<string, string>): string =>
   template
     .split('\n')
     .map(line => {
@@ -53,12 +53,13 @@ const fillEnv = (template, values) =>
       if (!match) {
         return line;
       }
-      const [, key, current] = match;
+      const key = match[1] as string;
+      const current = match[2] as string;
       return key in values && current.trim() === '' ? `${key}=${values[key]}` : line;
     })
     .join('\n');
 
-const created = [];
+const created: string[] = [];
 for (const service of fs.readdirSync(SERVICES_DIR)) {
   const example = path.join(SERVICES_DIR, service, '.env.example');
   const target = path.join(SERVICES_DIR, service, '.env');

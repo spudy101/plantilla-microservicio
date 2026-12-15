@@ -37,7 +37,7 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "comment6": "========== UTILIDADES ==========",
-    "keys:generate": "node scripts/generate-keys.util.js"
+    "keys:generate": "tsx scripts/generate-keys.util.ts"
   },
   "repository": {
     "type": "git",

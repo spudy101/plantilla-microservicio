@@ -36,7 +36,7 @@ Un JWT sigue siendo válido hasta su `exp`. Para que logout/bloqueo surtan efect
 
 ## RBAC
 
-Matriz en `packages/shared/src/constants/rbac.js` (rol × módulo × acción). Todos los servicios la
+Matriz en `packages/shared/src/constants/rbac.ts` (rol × módulo × acción). Todos los servicios la
 evalúan localmente con el claim `role`, sin llamar a iam.
 
 ```js

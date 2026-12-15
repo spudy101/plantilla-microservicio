@@ -22,7 +22,7 @@ email de un usuario se pide a iam por HTTP. Sabe que tiene un repositorio, un `E
 | **I** Segregación de interfaces | No depender de métodos que no se usan | Puertos chicos (`EmailSender.send`); repositorios con métodos de negocio; `deps` documentado método por método |
 | **D** Inversión de dependencias | Depender de abstracciones inyectadas | `constructor(deps = {})` en todos los services; puertos en `src/infra/` |
 
-Todo esto se verifica en `tests/guards/solid-architecture.test.js` (`pnpm run test:arch`).
+Todo esto se verifica en `tests/guards/solid-architecture.test.ts` (`pnpm run test:arch`).
 
 ---
 
@@ -77,9 +77,9 @@ con los métodos que el negocio necesita— y su adaptador al lado, en el `src/i
 
 | Puerto | Archivo | Adaptadores hoy | Lo usa |
 | --- | --- | --- | --- |
-| `EmailSender` | `notification-service/src/infra/email-sender.js` | `ConsoleEmailSender` (dev/test), `SesEmailSender` | `notification-delivery.service` |
-| `UserDirectory` | `notification-service/src/infra/user-directory.js` | `IamUserDirectory` (HTTP `/internal`) | `notification-delivery.service` |
-| `PasswordHasher` | `iam-service/src/infra/password-hasher.js` | `BcryptPasswordHasher` | `auth.service` |
+| `EmailSender` | `notification-service/src/infra/email-sender.ts` | `ConsoleEmailSender` (dev/test), `SesEmailSender` | `notification-delivery.service` |
+| `UserDirectory` | `notification-service/src/infra/user-directory.ts` | `IamUserDirectory` (HTTP `/internal`) | `notification-delivery.service` |
+| `PasswordHasher` | `iam-service/src/infra/password-hasher.ts` | `BcryptPasswordHasher` | `auth.service` |
 
 El reparto es el mismo en los tres casos:
 
@@ -97,7 +97,7 @@ await this.emailSender.send({ to, subject, body }, { ref: notificationId });
 test de negocio cambia:
 
 ```js
-// 1. nuevo adaptador en src/infra/email-sender.js
+// 1. nuevo adaptador en src/infra/email-sender.ts
 class ResendEmailSender extends EmailSender {
   async send({ to, subject, body, html }, { ref } = {}) {
     const response = await callProvider({ product: 'resend', endpoint: 'Resend:send', ref }, abortSignal =>
@@ -108,7 +108,7 @@ class ResendEmailSender extends EmailSender {
 }
 
 // 2. un case en createEmailSender()  →  EMAIL_PROVIDER=resend
-// 3. nada más. notification-delivery.service.js no se toca.
+// 3. nada más. notification-delivery.service.ts no se toca.
 ```
 
 Lo mismo para el bus de eventos, que ya venía así: `EventBus` es la fachada y el transporte es un
@@ -116,14 +116,14 @@ adaptador (`memory.adapter`, `redis-streams.adapter`, `sns-sqs.adapter`) elegido
 `EVENT_BUS_DRIVER`. Esa es la razón por la que los adaptadores del bus viven en `events/adapters/`
 y no en `infra/`: son el mismo patrón aplicado a un puerto transversal.
 
-Toda llamada a un SDK pasa además por `packages/shared/src/infra/provider-call.util.js`
+Toda llamada a un SDK pasa además por `packages/shared/src/infra/provider-call.util.ts`
 (`callProvider`): timeout, reintentos acotados en errores transitorios y una línea de log. Si cada
 integración implementara eso por su cuenta, cada una se equivocaría distinto.
 
 ### 3. La lógica de negocio no conoce el ORM
 
 `sequelize` solo se importa en la capa de persistencia: `src/schemas/` de cada servicio y
-`packages/shared/src/{repositories,database,config/database.config.js}`.
+`packages/shared/src/{repositories,database,config/database.config.ts}`.
 
 Eso implica tres reglas concretas:
 
@@ -133,7 +133,7 @@ Eso implica tres reglas concretas:
   `await existing.update(changes)` y `await row.update({ status: 'SENT' })` dentro de los services: la
   lógica de negocio manipulaba objetos de Sequelize. Ahora el repositorio expone `updateProfile(id, …)`
   y `markSent(id)` y devuelve datos.
-- **Los enums de dominio salen de `src/constants/domain-enums.js`**, no del archivo del model. Antes,
+- **Los enums de dominio salen de `src/constants/domain-enums.ts`**, no del archivo del model. Antes,
   para leer `STATUS.SENT`, un service tenía que cargar el model de Sequelize.
 
 | Antes (en el service) | Ahora |
@@ -145,7 +145,7 @@ Eso implica tres reglas concretas:
 | `userRepository.create({ email_encrypted, email_hash, password_hash, role_id })` | `userRepository.createWithCredentials({ emailEncrypted, emailHash, passwordHash, roleId })` |
 | `require('#schemas/models/user.model').USER_STATUS` | `require('#constants/domain-enums').USER_STATUS` |
 
-Los repositorios también son los dueños del **formato at-rest de la PII**: `person.repository.js` cifra
+Los repositorios también son los dueños del **formato at-rest de la PII**: `person.repository.ts` cifra
 y hashea al escribir, porque "cómo se guarda un documento" es persistencia, no una regla de negocio.
 El service pasa el documento en claro y pregunta `isNationalIdTakenByAnother(nationalId, …)`.
 
@@ -171,9 +171,9 @@ Lo que se dividió y por qué:
 
 ```
 notification-service/src/modules/notifications/services/
-├── notification.service.js            ← QUÉ se notifica y a quién (entrada única + admin)
-├── notification-delivery.service.js   ← CÓMO se entrega cada canal (idempotencia, proveedor, estado)
-└── notification-inbox.service.js      ← la bandeja del usuario (listar, contar, marcar leída)
+├── notification.service.ts            ← QUÉ se notifica y a quién (entrada única + admin)
+├── notification-delivery.service.ts   ← CÓMO se entrega cada canal (idempotencia, proveedor, estado)
+└── notification-inbox.service.ts      ← la bandeja del usuario (listar, contar, marcar leída)
 ```
 
 Tres razones de cambio distintas: sumar un canal o cambiar de proveedor toca `delivery`; cambiar qué
@@ -181,21 +181,21 @@ ve el usuario toca `inbox`; sumar un tipo de aviso toca `notification.service` y
 
 ```
 iam-service/src/modules/auth/
-├── services/auth.service.js                  ← orquesta registro, login, refresh, logout
-├── services/session.service.js               ← ciclo de vida de sesiones y emisión de tokens
-└── policies/login-lockout.policy.js          ← la política de bloqueo: FUNCIONES PURAS
+├── services/auth.service.ts                  ← orquesta registro, login, refresh, logout
+├── services/session.service.ts               ← ciclo de vida de sesiones y emisión de tokens
+└── policies/login-lockout.policy.ts          ← la política de bloqueo: FUNCIONES PURAS
 ```
 
 ```
 iam-service/src/modules/internal/
-├── controllers/internal-user.controller.js   ← solo HTTP
-└── services/internal-user.service.js         ← descifrar el contacto + auditar quién lo pidió
+├── controllers/internal-user.controller.ts   ← solo HTTP
+└── services/internal-user.service.ts         ← descifrar el contacto + auditar quién lo pidió
 ```
 
 ### El caso que vale contarlo: una regla de negocio escondida en el repositorio
 
 La política de bloqueo por intentos fallidos estaba partida en dos: el `if` de "cuenta bloqueada" en
-`auth.service` y el cálculo de `locked_until` **dentro de `user.repository.js`**:
+`auth.service` y el cálculo de `locked_until` **dentro de `user.repository.ts`**:
 
 ```js
 // ❌ antes, en el repositorio: una regla de negocio en la capa de datos
@@ -211,7 +211,7 @@ registerFailedLogin(user, { maxAttempts, lockMinutes }) {
 La configuración expone `maxFailedAttempts`, no `maxAttempts`. O sea: `attempts >= undefined` era
 siempre `false` y **la cuenta nunca se bloqueaba**. El test de integración que lo cubría estaba
 fallando en `main`. Al mover la regla a una función pura, el bug quedó a la vista y hoy hay un test
-unitario por caso (`tests/unit/login-lockout.policy.test.js`):
+unitario por caso (`tests/unit/login-lockout.policy.test.ts`):
 
 ```js
 // ✅ ahora: pura, sin BD, sin reloj global
@@ -275,20 +275,32 @@ padre no lanza. Si un hijo "no puede" hacer algo del padre, la jerarquía está 
 
 ## I — Segregación de interfaces
 
-En TypeScript esto se hace con `Pick<typeof repo, 'a' | 'b'>`. En JavaScript no hay tipos que derivar,
-así que el contrato mínimo se declara en **dos lugares, los dos verificables**:
+El contrato mínimo se declara con `Pick<typeof repo, 'a' | 'b'>` y se verifica en **dos lugares**:
 
-1. **El JSDoc del constructor lista exactamente los métodos que el service usa** de cada dependencia:
+1. **El tipo de cada dependencia nombra exactamente los métodos que el service usa**, y lo revisa
+   `tsc`. Hasta la migración a TypeScript esto solo se podía documentar en el JSDoc del constructor;
+   ahora es un tipo:
 
-   ```js
-   /**
-    * @param {Object} [deps]
-    * @param {Object} [deps.notificationRepository] - createInAppOnce, createPendingEmail,
-    *                                                 findEmailBySourceEvent, markSent, markFailed
-    * @param {Object} [deps.emailSender]            - puerto EmailSender (send)
-    */
-   constructor(deps = {}) { … }
+   ```ts
+   // eslint-disable-next-line @typescript-eslint/no-namespace
+   namespace NotificationDeliveryService {
+     export type NotificationRepositoryPort = Pick<
+       typeof notificationRepository,
+       'createInAppOnce' | 'createPendingEmail' | 'findEmailBySourceEvent' | 'markSent' | 'markFailed'
+     >;
+     export type EmailSenderPort = Pick<typeof emailSender, 'send'>;
+     export type UserDirectoryPort = Pick<typeof userDirectory, 'findContact'>;
+
+     export interface Deps {
+       notificationRepository?: NotificationRepositoryPort;
+       emailSender?: EmailSenderPort;
+       userDirectory?: UserDirectoryPort;
+     }
+   }
    ```
+
+   Una guarda rechaza un campo anotado `: typeof xRepository`, o sea la forma COMPLETA del
+   repositorio: si este cambia la firma de un método que el service ni usa, el service rompería igual.
 
 2. **Los dobles de los tests son el contrato ejecutable.** Si el service empieza a usar un método que
    el doble no tiene, el test falla. Un doble de repositorio de cinco métodos es la prueba de que el
@@ -313,7 +325,7 @@ consultas del ORM.
       se agrega un método con nombre de negocio al repositorio.
 - [ ] El repositorio extiende `BaseRepository`, expone solo lo que su tabla admite y recibe/devuelve
       datos de dominio (camelCase): los nombres de columna no salen de ahí.
-- [ ] Los estados y catálogos salen de `src/constants/domain-enums.js`.
+- [ ] Los estados y catálogos salen de `src/constants/domain-enums.ts`.
 - [ ] Proveedor externo nuevo → puerto + adaptador en `src/infra/`, llamando por `callProvider`.
 - [ ] Hay un test unitario del service con dobles (sin base de datos y sin `jest.mock`).
 - [ ] Si el service mezcla responsabilidades, se divide y el original queda como fachada que delega.
@@ -323,18 +335,18 @@ consultas del ORM.
 
 ## Cómo se verifica
 
-`tests/guards/solid-architecture.test.js` lee el código fuente (no lo carga) y falla si:
+`tests/guards/solid-architecture.test.ts` lee el código fuente (no lo carga) y falla si:
 
 | Regla | Principio |
 | --- | --- |
 | `sequelize` se importa fuera de la capa de persistencia | D |
-| La capa de aplicación importa un `*.model.js` o `#schemas` | D |
+| La capa de aplicación importa un `*.model.ts` o `#schemas` | D |
 | La capa de aplicación llama `findAll` / `findOne` / `findOrCreate` / `destroy` / `save` / `bulk*` | I, D |
 | Alguien usa los helpers `_*` del repositorio base fuera de un repositorio | L |
 | El SDK de un proveedor (`@aws-sdk/*`, `bcryptjs`, `ioredis`, `nodemailer`, `twilio`…) se importa fuera de un `infra/` o `adapters/` | D |
 | Un service usa repositorios o puertos sin `constructor(deps = {})` | D |
 | Un service exporta la instancia sin la clase | D |
-| Un enum de dominio se declara en un `*.model.js` | D |
+| Un enum de dominio se declara en un `*.model.ts` | D |
 | Un repositorio no extiende `BaseRepository` | L |
 | `BaseRepository` expone algún método público (volvió el CRUD genérico) | L, I |
 | Un repositorio lanza "no soportado" | L |
@@ -370,6 +382,6 @@ punto de reemplazo sin pagar el costo de mantener un composition root.
 > **Lo que falta, y es deliberado:** no hay *Unit of Work* (puerto de transacciones). Los flujos
 > actuales escriben en una sola tabla por operación, así que una abstracción de transacciones no
 > resolvería un problema de hoy. Cuando aparezca una operación que tenga que escribir en dos tablas
-> de forma atómica, el lugar es `packages/shared/src/database/unit-of-work.js` con
+> de forma atómica, el lugar es `packages/shared/src/database/unit-of-work.ts` con
 > `this.unitOfWork.run(async () => …)` y el repositorio tomando la transacción activa por contexto
 > asíncrono — no `transaction` pasado a mano por los services.
