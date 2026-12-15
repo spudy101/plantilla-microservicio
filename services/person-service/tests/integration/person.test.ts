@@ -1,16 +1,16 @@
-const crypto = require('node:crypto');
-const request = require('supertest');
-const db = require('../../src/schemas');
-const PersonApp = require('../../src/app');
-const { registerPersonEventHandlers } = require('../../src/events');
-const { EventBus } = require('@plantilla/shared/events/event-bus');
-const MemoryAdapter = require('@plantilla/shared/events/adapters/memory.adapter');
-const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
-const { ROLES } = require('@plantilla/shared/constants/rbac');
-const { tokenFor } = require('../helpers/token.helper');
+import crypto from 'node:crypto';
+import request from 'supertest';
+import db from '../../src/schemas';
+import PersonApp from '../../src/app';
+import { registerPersonEventHandlers } from '../../src/events';
+import { EventBus } from '@plantilla/shared/events/event-bus';
+import MemoryAdapter from '@plantilla/shared/events/adapters/memory.adapter';
+import { EVENT_TYPES } from '@plantilla/shared/constants/events';
+import { ROLES } from '@plantilla/shared/constants/rbac';
+import { tokenFor } from '../helpers/token.helper';
 
 const app = new PersonApp().getApp();
-const waitFor = async (fn, tries = 20) => {
+const waitFor = async <T>(fn: () => Promise<T | null>, tries = 20): Promise<T | null> => {
   for (let i = 0; i < tries; i++) {
     const value = await fn();
     if (value) {
@@ -39,7 +39,7 @@ describe('person-service', () => {
     await iam.publish(EVENT_TYPES.USER_REGISTERED, payload); // otro eventId, mismo usuario
 
     const person = await waitFor(() => db.models.Person.findOne({ where: { user_id: userId } }));
-    expect(person.first_name).toBe('Ana');
+    expect(person?.first_name).toBe('Ana');
     await new Promise(r => {
       setTimeout(r, 50);
     });
@@ -58,7 +58,7 @@ describe('person-service', () => {
     expect(put.status).toBe(200);
 
     const row = await db.models.Person.findOne({ where: { user_id: userId } });
-    expect(row.national_id_encrypted).not.toContain('12345678');
+    expect(row?.national_id_encrypted).not.toContain('12345678');
 
     const me = await request(app).get('/api/v1/persons/me').set('Authorization', `Bearer ${token}`);
     expect(me.body.data).toMatchObject({ nationalId: '12345678', phone: '+56912345678' });

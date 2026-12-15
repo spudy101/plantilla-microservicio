@@ -1,9 +1,9 @@
-// services/person-service/src/docs/openapi.js — publicado en GET /docs
+// services/person-service/src/docs/openapi.ts — publicado en GET /docs
 
 const bearer = [{ bearerAuth: [] }];
 const ok = { 200: { description: 'OK' } };
 
-module.exports = {
+const openApiSpec = {
   openapi: '3.0.3',
   info: { title: 'person-service', version: '1.0.0', description: 'Perfil personal (PII cifrada)' },
   servers: [{ url: '/' }],
@@ -57,3 +57,5 @@ module.exports = {
     }
   }
 };
+
+export = openApiSpec;

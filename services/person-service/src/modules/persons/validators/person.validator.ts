@@ -1,13 +1,13 @@
-// services/person-service/src/modules/persons/validators/person.validator.js
+// services/person-service/src/modules/persons/validators/person.validator.ts
 
-const { body } = require('express-validator');
-const BaseValidator = require('@plantilla/shared/validators/base.validator');
+import { body, type ValidationChain } from 'express-validator';
+import BaseValidator from '@plantilla/shared/validators/base.validator';
 
 const NATIONAL_ID = { min: 4, max: 20 };
 const PHONE_REGEX = /^\+?[0-9]{7,15}$/;
 
 class PersonValidator {
-  static updateMe() {
+  static updateMe(): ValidationChain[] {
     return [
       ...BaseValidator.personName('firstName', 'El nombre', { optional: true }),
       ...BaseValidator.personName('lastName', 'El apellido', { optional: true }),
@@ -31,13 +31,13 @@ class PersonValidator {
     ];
   }
 
-  static listQuery() {
+  static listQuery(): ValidationChain[] {
     return [...BaseValidator.pagination(), ...BaseValidator.searchQuery()];
   }
 
-  static getById() {
+  static getById(): ValidationChain[] {
     return [...BaseValidator.uuidParam('personId', 'La persona')];
   }
 }
 
-module.exports = PersonValidator;
+export = PersonValidator;

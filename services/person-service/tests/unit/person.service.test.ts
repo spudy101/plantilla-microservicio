@@ -1,10 +1,15 @@
 // Reglas del perfil, sin base de datos y sin cifrado real: el repositorio es un doble.
 
-const { PersonService } = require('#modules/persons/services/person.service');
+import personService from '#modules/persons/services/person.service';
+
+const { PersonService } = personService;
+
+/** Los dobles son parciales a propósito: cada caso implementa solo lo que usa. */
+type Deps = ConstructorParameters<typeof PersonService>[0];
 
 const A_PERSON = { person_id: 'person-1', user_id: 'user-1', first_name: 'Ana', last_name: 'P' };
 
-const build = (overrides = {}) => {
+const build = (overrides: Record<string, unknown> = {}) => {
   const deps = {
     personRepository: {
       findById: jest.fn().mockResolvedValue(A_PERSON),
@@ -18,7 +23,7 @@ const build = (overrides = {}) => {
     eventBus: { publishSafe: jest.fn().mockResolvedValue(null) },
     ...overrides
   };
-  return { service: new PersonService(deps), deps };
+  return { service: new PersonService(deps as unknown as Deps), deps };
 };
 
 describe('PersonService.updateMe', () => {
