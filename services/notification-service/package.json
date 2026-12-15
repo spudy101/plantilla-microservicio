@@ -3,25 +3,55 @@
   "version": "1.0.0",
   "description": "Notificaciones in-app y email. Reacciona a eventos de dominio (registro, seguridad) y expone la bandeja del usuario.",
   "private": true,
-  "main": "src/server.js",
+  "main": "dist/server.js",
   "imports": {
-    "#config/*": "./src/config/*.js",
-    "#constants/*": "./src/constants/*.js",
-    "#infra/*": "./src/infra/*.js",
-    "#schemas": "./src/schemas/index.js",
-    "#schemas/*": "./src/schemas/*.js",
-    "#modules/*": "./src/modules/*.js",
-    "#events/*": "./src/events/*.js"
+    "#config/*": {
+      "types": "./src/config/*.ts",
+      "development": "./src/config/*.ts",
+      "default": "./dist/config/*.js"
+    },
+    "#constants/*": {
+      "types": "./src/constants/*.ts",
+      "development": "./src/constants/*.ts",
+      "default": "./dist/constants/*.js"
+    },
+    "#infra/*": {
+      "types": "./src/infra/*.ts",
+      "development": "./src/infra/*.ts",
+      "default": "./dist/infra/*.js"
+    },
+    "#schemas": {
+      "types": "./src/schemas/index.ts",
+      "development": "./src/schemas/index.ts",
+      "default": "./dist/schemas/index.js"
+    },
+    "#schemas/*": {
+      "types": "./src/schemas/*.ts",
+      "development": "./src/schemas/*.ts",
+      "default": "./dist/schemas/*.js"
+    },
+    "#modules/*": {
+      "types": "./src/modules/*.ts",
+      "development": "./src/modules/*.ts",
+      "default": "./dist/modules/*.js"
+    },
+    "#events/*": {
+      "types": "./src/events/*.ts",
+      "development": "./src/events/*.ts",
+      "default": "./dist/events/*.js"
+    }
   },
   "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
     "dev": "nodemon --exec \"tsx --conditions development src/server\"",
-    "start": "node src/server.js",
+    "start": "node dist/server.js",
     "test": "cross-env NODE_ENV=test jest --passWithNoTests",
     "test:coverage": "cross-env NODE_ENV=test jest --passWithNoTests --coverage",
-    "db:migrate": "node scripts/ensure-schema.js && sequelize-cli db:migrate",
-    "db:migrate:undo": "sequelize-cli db:migrate:undo",
-    "db:seed": "sequelize-cli db:seed:all",
-    "db:seed:undo": "sequelize-cli db:seed:undo:all"
+    "db:migrate": "tsx scripts/ensure-schema.ts && tsx ./node_modules/sequelize-cli/lib/sequelize db:migrate",
+    "db:migrate:undo": "tsx ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo",
+    "db:seed": "tsx ./node_modules/sequelize-cli/lib/sequelize db:seed:all",
+    "db:seed:undo": "tsx ./node_modules/sequelize-cli/lib/sequelize db:seed:undo:all"
   },
   "nodemonConfig": {
     "watch": [

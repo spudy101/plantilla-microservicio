@@ -1,10 +1,10 @@
-// services/notification-service/src/docs/openapi.js — publicado en GET /docs
+// services/notification-service/src/docs/openapi.ts — publicado en GET /docs
 
 const bearer = [{ bearerAuth: [] }];
 const ok = { 200: { description: 'OK' } };
 const idParam = [{ name: 'notificationId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }];
 
-module.exports = {
+const openApiSpec = {
   openapi: '3.0.3',
   info: { title: 'notification-service', version: '1.0.0', description: 'Bandeja in-app y envío de emails' },
   servers: [{ url: '/' }],
@@ -58,3 +58,5 @@ module.exports = {
     }
   }
 };
+
+export = openApiSpec;

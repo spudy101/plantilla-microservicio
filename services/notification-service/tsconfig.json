@@ -1,0 +1,17 @@
+{
+  // Build del servicio → dist/ (CommonJS + .d.ts). Ver docs/typescript.md.
+  //
+  // `include` suma la augmentación de `Request` de shared (src/types/express.d.ts): los tipos
+  // globales solo aplican si el archivo entra al programa, y un .d.ts no se emite a dist.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    // Dentro de outDir: si no, borrar dist/ deja el .tsbuildinfo diciendo que está todo al día y
+    // `tsc -b` no vuelve a emitir — queda un dist a medias, sin los .d.ts.
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts", "../../packages/shared/src/types/*.d.ts"],
+  "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts"],
+  "references": [{ "path": "../../packages/shared" }]
+}

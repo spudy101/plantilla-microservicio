@@ -1,6 +1,10 @@
 // La bandeja también se prueba con un doble del repositorio: sin base de datos.
 
-const { NotificationInboxService } = require('#modules/notifications/services/notification-inbox.service');
+import notificationInboxService from '#modules/notifications/services/notification-inbox.service';
+
+const { NotificationInboxService } = notificationInboxService;
+
+type Deps = ConstructorParameters<typeof NotificationInboxService>[0];
 
 describe('NotificationInboxService', () => {
   it('lista la bandeja con metadata de paginación', async () => {
@@ -10,7 +14,7 @@ describe('NotificationInboxService', () => {
         count: 1
       })
     };
-    const service = new NotificationInboxService({ notificationRepository: notifications });
+    const service = new NotificationInboxService({ notificationRepository: notifications } as unknown as unknown as Deps);
 
     const result = await service.list('user-1', { unreadOnly: 'true' });
 
@@ -23,7 +27,7 @@ describe('NotificationInboxService', () => {
   it('marcar como leída una notificación ajena da 404', async () => {
     const service = new NotificationInboxService({
       notificationRepository: { findOwnInApp: jest.fn().mockResolvedValue(null) }
-    });
+    } as unknown as unknown as Deps);
 
     await expect(service.markRead('n1', 'otro-usuario')).rejects.toMatchObject({ statusCode: 404 });
   });
@@ -34,7 +38,7 @@ describe('NotificationInboxService', () => {
       findOwnInApp: jest.fn().mockResolvedValue({ notification_id: 'n1', read_at: readAt }),
       markRead: jest.fn()
     };
-    const service = new NotificationInboxService({ notificationRepository: notifications });
+    const service = new NotificationInboxService({ notificationRepository: notifications } as unknown as unknown as Deps);
 
     const result = await service.markRead('n1', 'user-1');
 

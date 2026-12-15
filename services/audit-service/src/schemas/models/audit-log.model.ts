@@ -63,11 +63,13 @@ namespace defineAuditLog {
     path: string | null;
     source: string | null;
     occurred_at: Date;
-    created_at?: Date;
+    // Con `underscored: true` la COLUMNA es created_at pero el ATRIBUTO es createdAt (verificado
+    // contra el modelo: getAttributes() no trae created_at). updatedAt no existe: updatedAt: false.
+    createdAt?: Date;
   }
 
   /** Lo que se puede pasar a `create`: el id y created_at los pone la base. */
-  export type CreationAttributes = Omit<Attributes, 'audit_id' | 'created_at'> & { audit_id?: string };
+  export type CreationAttributes = Omit<Attributes, 'audit_id' | 'createdAt'> & { audit_id?: string };
 
   export type Instance = Model<Attributes, CreationAttributes> & Attributes;
 }

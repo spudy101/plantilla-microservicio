@@ -1,23 +1,23 @@
-// services/notification-service/src/modules/notifications/validators/notification.validator.js
+// services/notification-service/src/modules/notifications/validators/notification.validator.ts
 
-const { body } = require('express-validator');
-const BaseValidator = require('@plantilla/shared/validators/base.validator');
-const { CHANNELS } = require('#constants/domain-enums');
+import { body, type ValidationChain } from 'express-validator';
+import BaseValidator from '@plantilla/shared/validators/base.validator';
+import { CHANNELS } from '#constants/domain-enums';
 
 const TITLE_MAX = 150;
 const BODY_MAX = 2000;
-const CHANNEL_LIST = Object.values(CHANNELS);
+const CHANNEL_LIST: string[] = Object.values(CHANNELS);
 
 class NotificationValidator {
-  static listQuery() {
+  static listQuery(): ValidationChain[] {
     return [...BaseValidator.pagination(), ...BaseValidator.optionalBoolean('unreadOnly', 'unreadOnly', 'query')];
   }
 
-  static markRead() {
+  static markRead(): ValidationChain[] {
     return [...BaseValidator.uuidParam('notificationId', 'La notificación')];
   }
 
-  static adminSend() {
+  static adminSend(): ValidationChain[] {
     return [
       ...BaseValidator.uuidBody('userId', 'El usuario'),
       body('title')
@@ -41,4 +41,4 @@ class NotificationValidator {
   }
 }
 
-module.exports = NotificationValidator;
+export = NotificationValidator;

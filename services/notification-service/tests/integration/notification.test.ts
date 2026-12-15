@@ -1,24 +1,28 @@
-const crypto = require('node:crypto');
-const request = require('supertest');
-const db = require('../../src/schemas');
-const NotificationApp = require('../../src/app');
-const { registerNotificationEventHandlers } = require('../../src/events');
-const emailSender = require('../../src/infra/email-sender');
-const userDirectory = require('../../src/infra/user-directory');
-const { EventBus } = require('@plantilla/shared/events/event-bus');
-const MemoryAdapter = require('@plantilla/shared/events/adapters/memory.adapter');
-const { EVENT_TYPES } = require('@plantilla/shared/constants/events');
-const { ROLES } = require('@plantilla/shared/constants/rbac');
-const { tokenFor } = require('../helpers/token.helper');
+import crypto from 'node:crypto';
+import request from 'supertest';
+import db from '../../src/schemas';
+import NotificationApp from '../../src/app';
+import { registerNotificationEventHandlers } from '../../src/events';
+import emailSender from '../../src/infra/email-sender';
+import userDirectory from '../../src/infra/user-directory';
+import { EventBus } from '@plantilla/shared/events/event-bus';
+import MemoryAdapter from '@plantilla/shared/events/adapters/memory.adapter';
+import { EVENT_TYPES } from '@plantilla/shared/constants/events';
+import { ROLES } from '@plantilla/shared/constants/rbac';
+import { tokenFor } from '../helpers/token.helper';
 
 const app = new NotificationApp().getApp();
-const sleep = ms => new Promise(r => {
+const sleep = (ms: number): Promise<void> =>
+  new Promise(r => {
     setTimeout(r, ms);
   });
 
 /** Espera hasta que la condición se cumpla: el bus entrega de forma asíncrona y un sleep fijo
     se queda corto cuando los paquetes del monorepo corren en paralelo. */
-const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
+const waitFor = async (
+  condition: () => boolean | Promise<boolean>,
+  { timeoutMs = 5000, everyMs = 20 }: { timeoutMs?: number; everyMs?: number } = {}
+): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await condition()) {
@@ -30,8 +34,8 @@ const waitFor = async (condition, { timeoutMs = 5000, everyMs = 20 } = {}) => {
 };
 
 describe('notification-service', () => {
-  let consumer;
-  let publisher;
+  let consumer: EventBus;
+  let publisher: EventBus;
 
   beforeAll(async () => {
     consumer = new EventBus({ serviceName: 'notification-service', adapter: new MemoryAdapter() });
@@ -64,7 +68,7 @@ describe('notification-service', () => {
   });
 
   it('alerta de reuse: resuelve el email con el directorio de usuarios', async () => {
-    jest.spyOn(userDirectory, 'findContact').mockResolvedValue({ email: 'ana@example.com' });
+    jest.spyOn(userDirectory, 'findContact').mockResolvedValue({ userId: 'u', email: 'ana@example.com' });
     const sendSpy = jest.spyOn(emailSender, 'send');
     const userId = crypto.randomUUID();
 
@@ -91,7 +95,7 @@ describe('notification-service', () => {
       title: 't',
       body: 'b',
       status: 'SENT'
-    });
+    } as never);
 
     const foreign = await request(app).patch(`/api/v1/notifications/${n.notification_id}/read`).set('Authorization', `Bearer ${other.token}`);
     expect(foreign.status).toBe(404);

@@ -4,13 +4,16 @@
 // tiene que servir donde el service espera el puerto). Lo que cambia entre proveedores es
 // solo la "receta" de abajo: qué comando se le arma al SDK.
 
-const emailSenderModule = require('#infra/email-sender');
+import emailSenderModule from '#infra/email-sender';
 
 const { EmailSender, ConsoleEmailSender, SesEmailSender, createEmailSender } = emailSenderModule;
 
+/** Un mensaje mínimo: lo que el puerto exige. */
+const mensaje = { to: 'a@b.com', subject: 's', body: 'b' };
+
 describe('Puerto EmailSender', () => {
   it('el puerto sin implementar falla de forma explícita', () => {
-    expect(() => new EmailSender().send({})).toThrow(/debe implementar el puerto/);
+    expect(() => new EmailSender().send(mensaje)).toThrow(/debe implementar el puerto/);
   });
 
   it.each([
@@ -39,7 +42,7 @@ describe('SesEmailSender (receta del proveedor)', () => {
     const result = await sender.send({ to: 'ana@example.com', subject: 'Hola', body: 'Texto' }, { ref: 'n1' });
 
     expect(result).toEqual({ messageId: 'ses-123' });
-    const [command] = client.send.mock.calls[0];
+    const [command] = client.send.mock.calls[0] as [{ input: unknown }];
     expect(command.input).toMatchObject({
       Source: 'no-reply@test.com',
       Destination: { ToAddresses: ['ana@example.com'] },
@@ -50,8 +53,6 @@ describe('SesEmailSender (receta del proveedor)', () => {
   it('propaga el error del proveedor (quien decide qué hacer es el service)', async () => {
     const client = { send: jest.fn().mockRejectedValue(Object.assign(new Error('MessageRejected'), { name: 'MessageRejected' })) };
 
-    await expect(new SesEmailSender({ client }).send({ to: 'a@b.com', subject: 's', body: 'b' })).rejects.toThrow(
-      'MessageRejected'
-    );
+    await expect(new SesEmailSender({ client }).send(mensaje)).rejects.toThrow('MessageRejected');
   });
 });

@@ -4,10 +4,15 @@
 // se prueba con dobles mínimos. Si mañana SES se cambia por SendGrid, o Sequelize por
 // Prisma, este archivo sigue pasando sin tocarse: sería otro adaptador del mismo puerto.
 
-const { NotificationDeliveryService } = require('#modules/notifications/services/notification-delivery.service');
-const { CHANNELS, STATUS } = require('#constants/domain-enums');
+import notificationDeliveryService from '#modules/notifications/services/notification-delivery.service';
+import { CHANNELS, STATUS } from '#constants/domain-enums';
 
-const aNotification = (overrides = {}) => ({
+const { NotificationDeliveryService } = notificationDeliveryService;
+
+/** Los dobles son parciales a propósito: cada uno implementa solo lo que el caso usa. */
+type Deps = ConstructorParameters<typeof NotificationDeliveryService>[0];
+
+const aNotification = (overrides: Record<string, unknown> = {}) => ({
   userId: 'user-1',
   category: 'WELCOME',
   title: 'Bienvenido',
@@ -18,7 +23,7 @@ const aNotification = (overrides = {}) => ({
 });
 
 /** Doble del repositorio: solo los métodos que el service usa (SOLID: I). */
-const fakeRepository = (overrides = {}) => ({
+const fakeRepository = (overrides: Record<string, unknown> = {}) => ({
   createInAppOnce: jest.fn().mockResolvedValue({ notification_id: 'in-app-1' }),
   createPendingEmail: jest.fn().mockResolvedValue({ notification_id: 'email-1', status: STATUS.PENDING }),
   findEmailBySourceEvent: jest.fn().mockResolvedValue(null),
@@ -35,7 +40,7 @@ describe('NotificationDeliveryService', () => {
   it('canal in-app: crea la fila y no manda email', async () => {
     const notifications = fakeRepository();
     const emailSender = fakeEmailSender();
-    const service = new NotificationDeliveryService({ notificationRepository: notifications, emailSender });
+    const service = new NotificationDeliveryService({ notificationRepository: notifications, emailSender } as unknown as Deps);
 
     const inApp = await service.deliver(aNotification(), [CHANNELS.IN_APP]);
 
@@ -51,7 +56,7 @@ describe('NotificationDeliveryService', () => {
       notificationRepository: fakeRepository(),
       emailSender,
       userDirectory
-    });
+    } as unknown as Deps);
 
     await service.deliver(aNotification(), [CHANNELS.EMAIL], 'directo@example.com');
 
@@ -69,7 +74,7 @@ describe('NotificationDeliveryService', () => {
       notificationRepository: fakeRepository(),
       emailSender,
       userDirectory
-    });
+    } as unknown as Deps);
 
     await service.deliver(aNotification(), [CHANNELS.EMAIL]);
 
@@ -83,7 +88,7 @@ describe('NotificationDeliveryService', () => {
       notificationRepository: notifications,
       emailSender: fakeEmailSender(),
       userDirectory: fakeUserDirectory()
-    });
+    } as unknown as Deps);
 
     await service.deliver(aNotification(), [CHANNELS.EMAIL]);
 
@@ -98,7 +103,7 @@ describe('NotificationDeliveryService', () => {
       notificationRepository: notifications,
       emailSender,
       userDirectory: fakeUserDirectory()
-    });
+    } as unknown as Deps);
 
     await expect(service.deliver(aNotification(), [CHANNELS.EMAIL])).rejects.toThrow();
 
@@ -111,7 +116,7 @@ describe('NotificationDeliveryService', () => {
       findEmailBySourceEvent: jest.fn().mockResolvedValue({ notification_id: 'email-1', status: STATUS.SENT })
     });
     const emailSender = fakeEmailSender();
-    const service = new NotificationDeliveryService({ notificationRepository: notifications, emailSender });
+    const service = new NotificationDeliveryService({ notificationRepository: notifications, emailSender } as unknown as Deps);
 
     await service.deliver(aNotification(), [CHANNELS.EMAIL]);
 
@@ -128,7 +133,7 @@ describe('NotificationDeliveryService', () => {
       notificationRepository: notifications,
       emailSender,
       userDirectory: fakeUserDirectory()
-    });
+    } as unknown as Deps);
 
     await service.deliver(aNotification(), [CHANNELS.EMAIL]);
 

@@ -1,4 +1,4 @@
-// services/notification-service/src/infra/user-directory.js
+// services/notification-service/src/infra/user-directory.ts
 //
 // De dónde sale el email de un usuario: el PUERTO (`UserDirectory`) y su adaptador HTTP
 // contra iam-service (`/internal`).
@@ -11,40 +11,41 @@
 // local y pasado un gRPC es un detalle de infraestructura; el service pide `findContact`
 // y no cambia con ninguno de esos cambios.
 
-const ServiceClient = require('@plantilla/shared/http/service-client.util');
-const config = require('#config/index');
+import ServiceClient from '@plantilla/shared/http/service-client.util';
+import config from '#config/index';
 
-/**
- * @typedef  {Object} UserContact
- * @property {string} userId
- * @property {string|null} email
- */
+interface UserContact {
+  userId: string;
+  email: string | null;
+}
 
 /** PUERTO: lo único que el negocio necesita saber de otro servicio sobre un usuario. */
 class UserDirectory {
-  /**
-   * @param {string} _userId
-   * @returns {Promise<UserContact>}
-   */
-  findContact(_userId) {
+  findContact(_userId: string): Promise<UserContact> {
     throw new Error(`${this.constructor.name}.findContact: debe implementar el puerto UserDirectory`);
   }
 }
 
+/** Lo que el adaptador necesita del cliente HTTP (un doble solo implementa esto). */
+interface ClientLike {
+  get(path: string): Promise<unknown>;
+}
+
 /** Adaptador: iam-service por HTTP interno. */
 class IamUserDirectory extends UserDirectory {
-  /**
-   * @param {{ client?: { get: Function } }} [deps]
-   */
-  constructor(deps = {}) {
+  private readonly _client: ClientLike;
+
+  constructor(deps: { client?: ClientLike } = {}) {
     super();
     this._client = deps.client ?? new ServiceClient({ name: 'iam-service', baseUrl: config.services.iamUrl });
   }
 
-  async findContact(userId) {
-    const user = await this._client.get(`/internal/v1/users/${encodeURIComponent(userId)}`);
-    return { userId: user.userId ?? userId, email: user.email ?? null };
+  override async findContact(userId: string): Promise<UserContact> {
+    const user = (await this._client.get(`/internal/v1/users/${encodeURIComponent(userId)}`)) as Partial<UserContact> | null;
+    return { userId: user?.userId ?? userId, email: user?.email ?? null };
   }
 }
 
-module.exports = Object.assign(new IamUserDirectory(), { UserDirectory, IamUserDirectory });
+const userDirectory = Object.assign(new IamUserDirectory(), { UserDirectory, IamUserDirectory });
+
+export = userDirectory;
